@@ -16,7 +16,7 @@ describe("tripScreenWiring (D-392, D-393)", () => {
     expect(code).toMatch(/case\s+"trip":\s*return\s*<TripScreen/);
   });
 
-  it("TripScreen.tsx chama as 7 funções do contrato e usa ScreenTopBar com variant='modal'", () => {
+  it("TripScreen.tsx chama as 7 funções do contrato e usa ScreenTopBar sem variant='modal'", () => {
     const tripScreenPath = join(SHEETS_DIR, "TripScreen.tsx");
     const code = readFileSync(tripScreenPath, "utf-8");
 
@@ -27,7 +27,8 @@ describe("tripScreenWiring (D-392, D-393)", () => {
     expect(code).toContain("tripProgress(");
     expect(code).toContain("alightRecordTime(");
     expect(code).toContain("useTripAlightChoice(");
-    expect(code).toMatch(/ScreenTopBar[\s\S]*?variant="modal"/);
+    expect(code).toMatch(/<ScreenTopBar/);
+    expect(code).not.toMatch(/ScreenTopBar[\s\S]*?variant="modal"/);
   });
 
   it("Home.tsx chama presentationOf(", () => {
