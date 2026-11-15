@@ -143,6 +143,7 @@ export function SheetsProvider({ children }: { children: ReactNode }) {
       if (intent?.kind !== "boardOver") return;
       takePendingIntent();
       setBoardOverIntent(intent);
+      if (DIAG_SCROLL) recordDiagEvent(`intent boardOver pilha=${stateRef.current.stack.length}`);
       dispatch({ type: "push", sheet: { kind: "board", stopId: intent.stopId } });
     };
     consume();
