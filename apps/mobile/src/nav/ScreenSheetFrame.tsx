@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DIAG_SCROLL, recordDiagEvent } from "../sheets/diagScroll";
 import { useCloseSheet } from "../sheets/StackedSheet";
 import { useTheme } from "../theme";
+import { useTripPillInset } from "../ui/TripPill";
 import { type FrameLayoutState, frameLayoutState, heightChanged } from "./frameLayout";
 
 // A biblioteca ignora a posição 0 (setToPosition sai em if (!targetPosition)), então "100%" deixaria a folha fora da tela;
@@ -55,6 +56,8 @@ function MeasuredFrame({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const close = useCloseSheet();
+  // A pílula da viagem a bordo flutua sobre o conteúdo: o espaço dela entra no fim do conteúdo (D-391).
+  const pillInset = useTripPillInset();
   const layoutState = useSharedValue<FrameLayoutState>(frameLayoutState(frameHeight, insets.top) as FrameLayoutState);
   const diagPos = useSharedValue(-1);
   const contentRef = useRef<View>(null);
@@ -154,7 +157,7 @@ function MeasuredFrame({
       <View
         ref={contentRef}
         collapsable={false}
-        style={[styles.fill, { paddingHorizontal: 16, paddingBottom: insets.bottom }]}
+        style={[styles.fill, { paddingHorizontal: 16, paddingBottom: insets.bottom + pillInset }]}
         onLayout={DIAG_SCROLL ? (e) => recordDiagEvent(`moldura conteudo h=${Math.round(e.nativeEvent.layout.height)} w=${Math.round(e.nativeEvent.layout.width)}`) : undefined}
       >
         {children}

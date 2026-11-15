@@ -193,6 +193,14 @@ export const ptBR = {
   "home.trip.a11y.open_trip": "Abre a viagem", // provisório
   "home.trip.title_no_destination": "Em viagem",
   "home.trip.eta.a11y": "chegada prevista {{time}}",
+  // V1-E2 (D-457, ideia 308): a pílula da viagem a bordo, no desenho da Jornada. Todas provisórias, a ver no aparelho.
+  "trip_pill.line1": "A bordo", // provisório
+  "trip_pill.chosen": "{{stop_name}} {{time}}", // provisório
+  "trip_pill.next": "próxima: {{stop_name}}", // provisório
+  "trip_pill.a11y.chosen": "Jornada. A bordo. Chega por volta de {{time}} em {{stop_name}}", // provisório
+  "trip_pill.a11y.next": "Jornada. A bordo. Próxima paragem: {{stop_name}}", // provisório
+  "trip_pill.a11y.none": "Jornada. Em viagem", // provisório
+  "trip_pill.a11y.hint": "Abre a viagem", // provisório
   // E-03 bloco 3, backup (provisórias, a aprovar): a 4.6 não tem os textos do backup. O lembrete e o toast da importação
   // seguem as frases do plano E-03 §5.4 e §5.5; o resto é novo.
   "settings.export_backup": "Exportar backup",
