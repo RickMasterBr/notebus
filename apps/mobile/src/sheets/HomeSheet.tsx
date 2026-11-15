@@ -337,6 +337,39 @@ export function HomeSheet() {
     ),
   );
 
+  // Diagnóstico da pilha da Início (P0-1, S-315)
+  useEffect(() => {
+    if (!DIAG_SCROLL) return;
+    if (DIAG_SCROLL) recordDiagEvent("home montou");
+    return () => {
+      if (DIAG_SCROLL) recordDiagEvent("home desmontou");
+    };
+  }, []);
+
+  useEffect(() => {
+    if (DIAG_SCROLL) recordDiagEvent(`home inicio idx=${startIndex ?? "nulo"} recent=${recent.status}`);
+  }, [startIndex, recent.status]);
+
+  const diagCoveredRef = useRef(covered);
+  useEffect(() => {
+    if (!DIAG_SCROLL) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const prev = diagCoveredRef.current;
+    if (prev !== covered) {
+      diagCoveredRef.current = covered;
+      if (DIAG_SCROLL) recordDiagEvent(`home coberta=${covered}`);
+      if (prev && !covered) {
+        if (DIAG_SCROLL) recordDiagEvent(`home volta pos=${Math.round(sheetTop.get())} idx=${lastIndex.current ?? "nulo"} ini=${startIndex ?? "nulo"}`);
+        timer = setTimeout(() => {
+          if (DIAG_SCROLL) recordDiagEvent(`home volta600ms pos=${Math.round(sheetTop.get())} idx=${lastIndex.current ?? "nulo"} ini=${startIndex ?? "nulo"}`);
+        }, 600);
+      }
+    }
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [covered, sheetTop, startIndex]);
+
   if (startIndex === null) return null;
 
   return (
