@@ -36,11 +36,10 @@ import { useNowTick } from "../data/useNowTick";
 import { t } from "../i18n";
 import { minTouch, radius, space, type, useTheme } from "../theme";
 import { NoticeLine } from "../ui/NoticeCard";
-import { RouteStopRow } from "../ui/RouteStopRow";
 import { ScreenTopBar } from "../ui/ScreenTopBar";
 import { TripLegCard, type TripLegCardAlight } from "../ui/TripLegCard";
 import { TripProgress } from "../ui/TripProgress";
-import { routeStopVariant } from "../ui/componentRules";
+import { TripStopRow } from "../ui/TripStopRow";
 import { pressedStyle } from "../ui/pressed";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { containerHeightOf, detentMetrics } from "./scrollInset";
@@ -56,7 +55,6 @@ function TripTopBar({ onClose }: { onClose: () => void }) {
     <View collapsable={false} onLayout={(e) => setHandleHeight(e.nativeEvent.layout.height)}>
       <ScreenTopBar
         title={title}
-        variant="modal"
         onBack={onClose ?? close}
       />
     </View>
@@ -209,7 +207,6 @@ export function TripScreen({ id }: { id: number }) {
         });
         const ok = await alight(card, row, timeOpts);
         if (ok) {
-          choice.choose(null);
           const openRide = rides.find((r) => r.id === card.rideId);
           const boarding = openRide ? boardingOf(openRide, observations) : undefined;
           const boardedAt = boarding?.observedAt ?? now;
@@ -350,7 +347,7 @@ export function TripScreen({ id }: { id: number }) {
                     const rowA11y = [item.name, passLabel, timeLabel, extId].filter(Boolean).join(", ");
 
                     return (
-                      <RouteStopRow
+                      <TripStopRow
                         name={item.name}
                         time={item.time}
                         approximate={item.approximate}
@@ -358,7 +355,6 @@ export function TripScreen({ id }: { id: number }) {
                         externalId={extId}
                         lineColor={card?.line?.color ?? colors.accent}
                         highlighted={item.position === highlightedPosition}
-                        variant={routeStopVariant({ pickable: true, passed: false })}
                         isFirst={rowIndex === 0}
                         isLast={rowIndex === filteredRows.length - 1}
                         accessibilityLabel={rowA11y}
