@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { lerAceites, rodarNaBase, sha256De } from './aceite.mjs';
+import { lerAceites, rodarNaBase, sha256De, sha256Texto } from './aceite.mjs';
 
 const git = (repo, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', repo, ...args], { encoding: 'utf8' }).trim();
 const aceitesTmp = () => readdirSync(tmpdir()).filter((n) => n.startsWith('aceite-')).sort();
@@ -113,4 +113,10 @@ test('rodarNaBase: o arquivo de aceite so existe na copia, nao no repositorio', 
   roda(amb, aceiteDe(amb, VERMELHO));
   assert.equal(readdirSync(amb.repo).includes('tests'), false);
   rmSync(amb.tmp, { recursive: true, force: true });
+});
+
+test('N0 sha256Texto: CRLF e LF dao o mesmo valor; texto diferente, outro', () => {
+  assert.equal(sha256Texto('a\r\nb\r\n'), sha256Texto('a\nb\n'));
+  assert.equal(sha256Texto(Buffer.from('a\r\nb\r\n')), sha256Texto('a\nb\n'));
+  assert.notEqual(sha256Texto('a\nb\n'), sha256Texto('a\nc\n'));
 });

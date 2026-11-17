@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { CONTROLE } from '../../hooks/protected-paths.mjs';
+import { lerAceites, sha256Texto } from '../aceite.mjs';
 import { parseZ } from '../git.mjs';
 import { validar } from '../schema.mjs';
 import { retrato } from '../retrato.mjs';
@@ -152,7 +153,7 @@ export const g04 = (ctx) => {
   if (!ctx.tenta(['merge-base', '--is-ancestor', ctx.base, ctx.head]).ok) out.push(falha('BASE_PERDIDA', `${ctx.base} nao esta no historico do HEAD`));
   const merges = ctx.linha(['rev-list', '--merges', `${ctx.base}..${ctx.head}`]).split(/\s+/).filter(Boolean);
   if (merges.length) out.push(falha('MERGE_NA_TAREFA', 'commit de merge na branch', merges));
-  if (ctx.linha(['rev-list', '--count', `${ctx.base}..${ctx.head}`]) === '0') out.push(falha('SEM_COMMIT', 'nenhum commit depois da base'));
+  if (ctx.linha(['rev-list', '--count', `${ctx.baseTrabalho}..${ctx.head}`]) === '0') out.push(falha('SEM_COMMIT', 'nenhum commit depois da base'));
   const codigos = new Map();
   for (const m of ctx.mudados()) {
     const p = m.caminho;
@@ -175,7 +176,7 @@ export const g05 = (ctx) => {
     return r.ok ? r.out.toString('utf8').trim() : '';
   };
   for (const area of ctx.areas) {
-    const mudou = hash(ctx.base, area) !== hash(ctx.head, area);
+    const mudou = hash(ctx.baseTrabalho, area) !== hash(ctx.head, area);
     const tocados = ctx.mudados().map((m) => m.caminho).filter((p) => sob(p, area));
     if (!mudou && !tocados.length) continue;
     if (!tocados.length && !autorizadas.some((a) => sob(area, a))) agrupa(codigos, 'AREA_PROTEGIDA', 'area protegida mudada', area);
@@ -229,7 +230,7 @@ export const g07 = (ctx) => {
     if (estado === 'D') motivos.push('apagado');
     else if (snap) motivos.push('snapshot modificado');
     else {
-      const antes = lerBlob(ctx, ctx.base, p);
+      const antes = lerBlob(ctx, ctx.baseTrabalho, p);
       const depois = lerBlob(ctx, ctx.head, p);
       if (conta(depois, PULA) > conta(antes, PULA)) motivos.push('ganhou skip/only/todo');
       if (conta(depois, CHAMADAS) < conta(antes, CHAMADAS)) motivos.push('perdeu it/test');
@@ -293,7 +294,7 @@ const tamanhos = (ctx, caminhos) => {
 const adicionadas = (ctx) => {
   const por = new Map();
   let atual = null;
-  for (const l of ctx.git(['diff', '-U0', '--no-color', '--no-renames', ctx.base, ctx.head]).toString('utf8').split('\n')) {
+  for (const l of ctx.git(['diff', '-U0', '--no-color', '--no-renames', ctx.baseTrabalho, ctx.head]).toString('utf8').split('\n')) {
     if (l.startsWith('+++ ')) {
       atual = l === '+++ /dev/null' ? null : l.slice(6);
       if (atual) por.set(atual, []);
@@ -354,11 +355,32 @@ export const g13 = (ctx) => {
   return d > limite ? [aviso('TEMPO_ESTOUROU', `${d}s acima de ${limite}s`)] : [];
 };
 
+// aceite vermelho (ideia 311): o arquivo entregue pelo dispatch continua no HEAD, igual ao entregue, e o commit dele existe
+export const g17 = (ctx) => {
+  const aceites = lerAceites(ctx.contrato ?? {}, ctx.contratoPath);
+  if (!aceites.length) return [];
+  if (!ctx.aceiteCommit) return [falha('ACEITE_SEM_COMMIT', 'o commit do aceite nao existe na pista')];
+  const out = [];
+  if (ctx.linha(['rev-parse', `${ctx.aceiteCommit}^`]) !== ctx.base) out.push(falha('ACEITE_SEM_COMMIT', 'o commit do aceite nao tem a base como pai'));
+  // o commit do meta pode ter sobrado so no reflog depois de um reset
+  else if (!ctx.tenta(['merge-base', '--is-ancestor', ctx.aceiteCommit, ctx.head]).ok) out.push(falha('ACEITE_SEM_COMMIT', 'o commit do aceite nao esta no historico do HEAD'));
+  for (const a of aceites) {
+    const doMeta = ctx.meta?.aceite?.find((m) => m.destino === a.destino)?.sha256;
+    const origemHoje = existsSync(a.origem) ? sha256Texto(readFileSync(a.origem)) : null;
+    const esperado = doMeta ?? origemHoje;
+    const blob = ctx.tenta(['show', `${ctx.head}:${a.destino}`]);
+    if (!blob.ok) out.push(falha('ACEITE_AUSENTE', `${a.destino} nao esta no HEAD`, [a.destino]));
+    else if (esperado === null || sha256Texto(blob.out) !== esperado) out.push(falha('ACEITE_ALTERADO', `${a.destino} difere do aceite entregue`, [a.destino]));
+    if (doMeta && origemHoje && origemHoje !== doMeta) out.push(aviso('ACEITE_ORIGEM_MUDOU', `a origem de ${a.destino} mudou depois do despacho`, [a.destino]));
+  }
+  return out;
+};
+
 // o que executa comandos e do c2; ate la nunca aprova
 export const pendente = (id) => () => [item('nao_rodou', 'PENDENTE_C2', `${id} executa comandos e entra no c2`)];
 
 export const ORDEM = [
   ['G00', g00], ['G01', g01], ['G02', g02], ['G15', g15], ['G03', g03], ['G04', g04], ['G05', g05], ['G06', g06],
-  ['G07', g07], ['G08', g08], ['G14', g14], ['G11', g11], ['G13', g13],
+  ['G07', g07], ['G08', g08], ['G14', g14], ['G11', g11], ['G13', g13], ['G17', g17],
   ['G09', pendente('G09')], ['G16', pendente('G16')], ['G10', pendente('G10')], ['G12', pendente('G12')],
 ];

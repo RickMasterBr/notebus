@@ -121,6 +121,20 @@ export const montar = (argv, { gatePath }) => {
       meta = lerJson(metaPath);
     } catch {}
   }
+  // commit do aceite (ideia 311): o do meta; no gate manual (sem meta), o primeiro commit "aceite: <id>" depois da base
+  const achaAceite = () => {
+    if (!contrato?.aceite?.length || base === ZEROS) return null;
+    if (meta?.aceite_commit) {
+      const r = tenta(pista, ['rev-parse', '--verify', '--quiet', `${meta.aceite_commit}^{commit}`]);
+      return r.ok ? r.out.toString('utf8').trim() : null;
+    }
+    // o git.mjs so deixa passar leitura (sem `log`): rev-list com formato imprime "commit <sha>" e depois "<sha> <assunto>"
+    const r = tenta(pista, ['rev-list', '--reverse', '--format=%H %s', `${base}..${head}`]);
+    const l = r.ok ? r.out.toString('utf8').split('\n').find((x) => !x.startsWith('commit ') && x.slice(41).trimEnd() === `aceite: ${id}`) : undefined;
+    return l ? l.slice(0, 40) : null;
+  };
+  const aceiteCommit = achaAceite();
+  const baseTrabalho = aceiteCommit ?? base;
   // pastas node_modules relativas a raiz da pista (as 6 juncoes do despacho)
   const junctions = plano ? plano.junctions.map((j) => path.relative(plano.pista.caminho, j.para).replace(/\\/g, '/')) : [];
 
@@ -129,7 +143,7 @@ export const montar = (argv, { gatePath }) => {
     flags, gatePath: gateReal, gateDir, config, areas,
     schemaRelatorio: lerJson(path.join(schemas, 'relatorio.schema.json')),
     contratoPath, contratoSha: sha(bytes), contrato, contratoErros,
-    id, branch, base, head, pista, repo, raiz, saida, relatorioPath, metaPath, meta, junctions,
+    id, branch, base, baseTrabalho, aceiteCommit, head, pista, repo, raiz, saida, relatorioPath, metaPath, meta, junctions,
     copiasHook: { '.agents/hooks.json': plano?.arquivosDespacho.hooksAgy ?? null, 'opencode.json': plano?.arquivosDespacho.opencodeConfig ?? null },
     achados: { fora_da_lista: [], areas_tocadas: [], controle_tocados: [] },
     git: pistaGit,
@@ -144,7 +158,7 @@ export const montar = (argv, { gatePath }) => {
     }),
     // diff entre a base e o HEAD sem deteccao de renomeacao: renomear aparece como D + A
     mudados: memo(() => {
-      const t = parseZ(pistaGit(['diff', '--raw', '--no-renames', '-z', '--no-abbrev', base, head]));
+      const t = parseZ(pistaGit(['diff', '--raw', '--no-renames', '-z', '--no-abbrev', baseTrabalho, head]));
       const out = [];
       for (let i = 0; i + 1 < t.length; i += 2) {
         const m = /^:(\d+) (\d+) \S+ \S+ ([A-Z])/.exec(t[i]);
@@ -154,7 +168,7 @@ export const montar = (argv, { gatePath }) => {
     }),
     numstat: memo(() => {
       const mapa = new Map();
-      for (const l of parseZ(pistaGit(['diff', '--numstat', '--no-renames', '-z', base, head]))) {
+      for (const l of parseZ(pistaGit(['diff', '--numstat', '--no-renames', '-z', baseTrabalho, head]))) {
         const [a, d, ...p] = l.split('\t');
         mapa.set(p.join('\t'), { add: a === '-' ? null : Number(a), del: d === '-' ? null : Number(d) });
       }
