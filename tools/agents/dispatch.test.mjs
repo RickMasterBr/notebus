@@ -828,3 +828,65 @@ test('M6 meta.tokens com as 7 chaves nos tres harness; campos antigos do meta.me
     limpa(amb);
   }
 });
+
+// aceite vermelho (ideia 311, parte 2): contrato com aceite, arquivo de origem ao lado do contrato
+const comAceite = (amb, { id = 'tarefa-x', destino = 'sub/x.aceite.test.mjs', origem = 'aceite-origem.mjs', conteudo = 'a\r\nb\r\n', criaOrigem = true } = {}) => {
+  const arquivo = contratoMd(amb, { id });
+  const cab = JSON.parse(readFileSync(arquivo, 'utf8').split('```json contrato\n')[1].split('\n```')[0]);
+  cab.aceite = [{ origem, destino, comando: 'node --test' }];
+  writeFileSync(arquivo, `# c\n\n\`\`\`json contrato\n${JSON.stringify(cab, null, 2)}\n\`\`\`\n`);
+  if (criaOrigem) writeFileSync(path.join(amb.tmp, origem), conteudo);
+  return arquivo;
+};
+const sha256Lf = (s) => sha256(Buffer.from(s.replace(/\r\n/g, '\n')));
+
+test('N1 com aceite: arquivo na pista, commit aceite: <id> com pai na base, sem sujeira e meta com aceite_commit e sha256', () => {
+  const amb = ambiente();
+  const r = rodar(amb, comAceite(amb));
+  assert.equal(r.code, 0, r.out);
+  const pista = pistaDe(amb);
+  assert.ok(existsSync(path.join(pista, 'sub/x.aceite.test.mjs')));
+  const meta = json(path.join(despacho(amb), 'meta.json'));
+  // o harness falso ainda comita o dele por cima: o commit do aceite e o do meta
+  const c = meta.aceite_commit;
+  assert.equal(git(pista, 'log', '-1', '--format=%s', c), 'aceite: tarefa-x');
+  assert.equal(git(pista, 'rev-parse', '--short', `${c}^`), amb.base);
+  assert.equal(git(pista, 'show', '--name-only', '--format=', c), 'sub/x.aceite.test.mjs');
+  // .agent/ e .agents/ (hook do agy) sao do dispatch, nao do aceite
+  assert.equal(git(pista, 'status', '--short', '--', '.', ':!.agent', ':!.agents'), '');
+  assert.equal(meta.aceite[0].sha256, sha256Lf('a\r\nb\r\n'));
+  assert.equal(meta.aceite[0].destino, 'sub/x.aceite.test.mjs');
+  limpa(amb);
+});
+
+test('N2 sem aceite: nenhum commit alem da base e meta sem aceite nem aceite_commit', () => {
+  const amb = ambiente();
+  assert.equal(rodar(amb, contratoMd(amb)).code, 0);
+  assert.doesNotMatch(git(pistaDe(amb), 'log', '--format=%s', `${amb.base}..HEAD`), /^aceite:/m);
+  const meta = json(path.join(despacho(amb), 'meta.json'));
+  assert.equal('aceite' in meta, false);
+  assert.equal('aceite_commit' in meta, false);
+  limpa(amb);
+});
+
+test('N3 origem ausente: FALHA ACEITE_ORIGEM, saida 2, trava liberada', () => {
+  const amb = ambiente();
+  const r = rodar(amb, comAceite(amb, { criaOrigem: false }));
+  assert.equal(r.code, 2);
+  assert.match(r.out, /FALHA ACEITE_ORIGEM/);
+  assert.deepEqual(travas(amb), []);
+  limpa(amb);
+});
+
+test('N4 destino que ja existe na base: FALHA ACEITE_NA_BASE, saida 2, trava liberada', () => {
+  const amb = ambiente();
+  writeFileSync(path.join(amb.repo, 'ja.aceite.test.mjs'), 'x\n');
+  git(amb.repo, 'add', 'ja.aceite.test.mjs');
+  git(amb.repo, 'commit', '-q', '-m', 'ja existe');
+  amb.base = git(amb.repo, 'rev-parse', '--short', 'HEAD');
+  const r = rodar(amb, comAceite(amb, { destino: 'ja.aceite.test.mjs' }));
+  assert.equal(r.code, 2);
+  assert.match(r.out, /FALHA ACEITE_NA_BASE/);
+  assert.deepEqual(travas(amb), []);
+  limpa(amb);
+});

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { lerJson } from './lib/json.mjs';
+import { lerAceites, sha256Texto } from './lib/aceite.mjs';
 import { validar } from './lib/schema.mjs';
 import { lerContrato, ContratoErro } from './lib/contrato.mjs';
 import { adaptador } from './lib/harness/index.mjs';
@@ -122,6 +123,24 @@ const naBase = (repo, base, arquivo) => {
 };
 
 // grava o hook do harness (e a copia do despacho, byte a byte) e devolve o que vai ao meta.json
+// aceite vermelho (ideia 311): copia cada arquivo de aceite da pasta do contrato para a pista e o comita sozinho, antes do worker
+const entregarAceite = ({ contrato, arquivo, plano }) => {
+  const itens = lerAceites(contrato, arquivo);
+  if (!itens.length) return null;
+  const pista = plano.pista.caminho;
+  const entregues = itens.map((a) => {
+    if (!existsSync(a.origem)) throw new Falha('ACEITE_ORIGEM', `arquivo de aceite nao existe: ${a.origemRel}`, 2);
+    const destino = path.join(pista, a.destino);
+    if (existsSync(destino)) throw new Falha('ACEITE_NA_BASE', `${a.destino} ja existe na pista`, 2);
+    mkdirSync(path.dirname(destino), { recursive: true });
+    copyFileSync(a.origem, destino);
+    return { origem: a.origemRel, destino: a.destino, comando: a.comando, sha256: sha256Texto(readFileSync(destino)) };
+  });
+  git(pista, 'add', '--', ...entregues.map((e) => e.destino));
+  git(pista, '-c', 'user.name=NoteBus dispatch', '-c', 'user.email=dispatch@notebus.local', 'commit', '--no-verify', '-q', '-m', `aceite: ${plano.id}`);
+  return { commit: git(pista, 'rev-parse', 'HEAD'), itens: entregues };
+};
+
 const gravarHook = ({ plano, contrato, repo }) => {
   const { hook } = plano;
   const a = plano.arquivosDespacho;
@@ -180,11 +199,12 @@ const retratoStats = async ({ arquivo, cwd }) => {
   }
 };
 
-const rodar = async ({ plano, harness, comando, exec, resolvido, timeout, schemaRelatorio, falso, repo, hook, gate }) => {
+const rodar = async ({ plano, harness, comando, exec, resolvido, timeout, schemaRelatorio, falso, repo, hook, gate, aceite }) => {
   const pista = plano.pista.caminho;
   const a = plano.arquivosDespacho;
   const reportPista = path.join(pista, '.agent', 'report.json');
   const meta = { id: plano.id, harness: harness.nome, exe: comando.exe, exe_resolvido: resolvido?.caminho ?? null, harness_falso: falso, inicio: new Date().toISOString(), hook, retrato: null, fim: null, duracao_s: null, codigo_saida: null, meta: null, validacao: null, avisos: [], erro: null };
+  if (aceite) { meta.aceite_commit = aceite.commit; meta.aceite = aceite.itens; }
   if (gate?.doRepo) meta.avisos.push('GATE_DO_REPO');
   const t0 = Date.now();
   const grava = () => {
@@ -325,13 +345,14 @@ const principal = async (argv) => {
     criarPista(plano, repo);
     mkdirSync(path.join(plano.pista.caminho, '.agent'), { recursive: true });
     copyFileSync(arquivo, path.join(plano.pista.caminho, '.agent', 'contrato.md'));
+    const aceite = entregarAceite({ contrato, arquivo, plano });
     mkdirSync(plano.despachoDir, { recursive: true });
     const a = plano.arquivosDespacho;
     writeFileSync(a.autorizacao, JSON.stringify({ tarefa: plano.id, areas_autorizadas: contrato.areas_autorizadas, arquivos_permitidos: contrato.arquivos_permitidos }, null, 2));
     const hookMeta = hook.ligado ? gravarHook({ plano, contrato, repo }) : null;
     copyFileSync(schemaRelatorio, a.schema);
     if (gate) gate.sha256 = createHash('sha256').update(readFileSync(gate.caminho)).digest('hex');
-    return await rodar({ plano, harness, comando, exec, resolvido, timeout: o.timeout ?? contrato.limites.minutos * 60000, schemaRelatorio, falso: Boolean(o['harness-falso']), repo, hook: hookMeta, gate });
+    return await rodar({ plano, harness, comando, exec, resolvido, timeout: o.timeout ?? contrato.limites.minutos * 60000, schemaRelatorio, falso: Boolean(o['harness-falso']), repo, hook: hookMeta, gate, aceite });
   } finally {
     soltarSaida();
     trava.liberar();

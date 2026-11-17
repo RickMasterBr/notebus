@@ -21,6 +21,9 @@ export const lerAceites = (contrato, arquivoContrato) =>
 
 export const sha256De = (caminho) => createHash('sha256').update(readFileSync(caminho)).digest('hex');
 
+// sha256 do texto com fim de linha normalizado: o git (autocrlf) pode trocar CRLF por LF ao comitar
+export const sha256Texto = (dados) => createHash('sha256').update(Buffer.from(dados).toString('utf8').replace(/\r\n/g, '\n')).digest('hex');
+
 const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 // roda o comando do aceite numa copia limpa da base (worktree solta em tmp), com o arquivo de aceite copiado para o destino.

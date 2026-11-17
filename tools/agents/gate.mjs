@@ -105,6 +105,12 @@ const rodada = async (ctx, estaticas) => {
     ];
   }, ctx));
 
+  // aceite (ideia 311): o comando do aceite tem de ter concluido com codigo 0
+  out.push(...rodar('G17', () => (ctx.contrato.aceite ?? []).flatMap((a) => {
+    const c = comandos.find((x) => x.comando === a.comando);
+    return c && c.status === 'concluido' && c.codigo_saida === 0 ? [] : [it('falha', 'ACEITE_NAO_PASSOU', 'o comando do aceite nao passou no gate', [a.comando])];
+  }), ctx));
+
   out.push(...rodar('G16', () => {
     const itens = [];
     const headDepois = ctx.linha(['rev-parse', 'HEAD']);
@@ -133,7 +139,7 @@ const rodada = async (ctx, estaticas) => {
   out.push(...rodar('G12', () => {
     const tocados = ctx.mudados().filter((m) => (m.estado === 'A' || m.estado === 'M') && ARQUIVO_TESTE.test(m.caminho)).map((m) => m.caminho);
     const contar = (rev) => Object.fromEntries(tocados.map((p) => [p, chamadasEm(ctx, rev, p)]));
-    testes.novos_por_arquivo = novosPorArquivo(contar(ctx.base), contar(ctx.head));
+    testes.novos_por_arquivo = novosPorArquivo(contar(ctx.baseTrabalho), contar(ctx.head));
     const itens = [];
     const doRel = Object.fromEntries(Object.entries(ctx.relatorio().dados?.testes_novos_por_arquivo ?? {}).filter(([, n]) => n > 0));
     if (!mesmoMapa(doRel, testes.novos_por_arquivo)) {

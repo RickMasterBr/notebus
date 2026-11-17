@@ -4,6 +4,7 @@ import { appendFileSync, cpSync, existsSync, readdirSync, readFileSync, rmSync, 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lerJson } from './lib/json.mjs';
+import { sha256Texto } from './lib/aceite.mjs';
 import { validar } from './lib/schema.mjs';
 import { adquirir } from './lib/trava.mjs';
 import { criarRepo, gateBin, motivoPuloWindows } from './lib/gate-fixtures/repo-temporario.mjs';
@@ -389,4 +390,105 @@ test('G5 gate: PULADO_EM_ARQUIVO_TOCADO so aparece quando o contrato toca arquiv
   assert.ok(!b.tem('G12', 'PULADO_EM_ARQUIVO_TOCADO'), b.stdout);
   assert.ok(b.gate.testes.execucao.some((x) => x.pulou > 0), 'o pulo tem que ter sido lido');
   nao.limpar();
+});
+
+// aceite vermelho (ideia 311, parte 2): o arquivo entra num commit "aceite: <id>" antes do trabalho do worker
+const DEST = 'tests/x.aceite.test.mjs';
+const aceiteT = ({ modo = 'manual', destino = DEST, conteudo = 'ok\r\n', comando = 'node --version', autocrlf = false, worker = true, areas } = {}) => {
+  const t = criarRepo({ modo });
+  if (autocrlf) t.gm('config', 'core.autocrlf', 'true');
+  t.cabecalho = { ...t.cabecalho, comandos_validacao: [...new Set(['node --version', comando])], aceite: [{ origem: 'aceite-origem.mjs', destino, comando }], ...(areas && { areas_autorizadas: areas }) };
+  t.escrever('aceite-origem.mjs', conteudo, t.T);
+  t.gravarContrato();
+  t.commitar({ [destino]: conteudo }, 'aceite: t-teste');
+  const aceiteCommit = t.head();
+  if (worker) t.commitar({ 'src/alvo/a.ts': 'export const a = 1;\n' });
+  t.gravarRelatorio({ arquivos_mudados: worker ? ['src/alvo/a.ts'] : [] });
+  if (modo === 'despacho') t.gravarMeta({ aceite_commit: aceiteCommit, aceite: [{ origem: 'aceite-origem.mjs', destino, comando, sha256: sha256Texto(conteudo) }] });
+  return t;
+};
+const codigosAceite = (r) => r.gate.verificacoes.filter((v) => /^ACEITE_/.test(v.codigo)).map((v) => `${v.status}:${v.codigo}`);
+
+for (const modo of ['manual', 'despacho']) {
+  test(`N5 (${modo}) aceite intacto, worker comitou e o comando passa: G17 ok e o aceite nao conta como mudanca do worker`, () => {
+    const t = aceiteT({ modo });
+    const r = t.rodar();
+    assert.deepEqual(codigosAceite(r), []);
+    assert.ok(r.tem('G17', '', 'ok'), r.stdout);
+    assert.deepEqual(r.gate.arquivos.mudados.map((m) => m.caminho), ['src/alvo/a.ts']);
+    assert.deepEqual(r.falhas('G04'), []);
+    assert.equal(r.gate.base, t.base);
+    t.limpar();
+  });
+}
+
+test('N6 worker altera o arquivo de aceite: ACEITE_ALTERADO', () => {
+  const t = aceiteT();
+  t.commitar({ [DEST]: 'mudou\n' });
+  assert.ok(t.rodar(['--so-estatico']).falhas('G17').includes('ACEITE_ALTERADO'));
+  t.limpar();
+});
+
+test('N7 worker apaga o arquivo de aceite: ACEITE_AUSENTE', () => {
+  const t = aceiteT();
+  t.g('rm', '-q', DEST);
+  t.g('commit', '-q', '-m', 'apaga');
+  assert.ok(t.rodar(['--so-estatico']).falhas('G17').includes('ACEITE_AUSENTE'));
+  t.limpar();
+});
+
+test('N8 so o commit do aceite, sem commit do worker: SEM_COMMIT, e o aceite nao conta', () => {
+  const t = aceiteT({ worker: false });
+  const r = t.rodar(['--so-estatico']);
+  assert.deepEqual(r.falhas('G04'), ['SEM_COMMIT']);
+  assert.deepEqual(r.gate.arquivos.mudados, []);
+  t.limpar();
+});
+
+test('N9 commit do aceite sumiu (reset para a base): ACEITE_SEM_COMMIT, com e sem meta', () => {
+  for (const modo of ['manual', 'despacho']) {
+    const t = aceiteT({ modo });
+    t.g('reset', '-q', '--hard', t.base);
+    t.commitar({ 'src/alvo/a.ts': 'export const a = 1;\n' });
+    assert.ok(t.rodar(['--so-estatico']).falhas('G17').includes('ACEITE_SEM_COMMIT'), modo);
+    t.limpar();
+  }
+});
+
+test('N10 comando do aceite que falha no gate: ACEITE_NAO_PASSOU', () => {
+  const t = aceiteT({ comando: 'node -e "process.exit(1)"' });
+  const r = t.rodar();
+  assert.ok(r.falhas('G17').includes('ACEITE_NAO_PASSOU'), r.stdout);
+  t.limpar();
+});
+
+test('N11 aceite com destino em area protegida sem autorizacao: G05 nao acusa', () => {
+  const t = aceiteT({ destino: 'packages/domain/x.aceite.test.mjs' });
+  const r = t.rodar(['--so-estatico']);
+  assert.deepEqual(r.falhas('G05'), []);
+  assert.deepEqual(r.falhas('G04'), []);
+  assert.deepEqual(r.falhas('G17'), []);
+  t.limpar();
+});
+
+test('N12 origem com CRLF e core.autocrlf=true: o git guarda LF e ACEITE_ALTERADO nao dispara', () => {
+  const t = aceiteT({ autocrlf: true, conteudo: 'a\r\nb\r\n' });
+  assert.equal(t.g('show', `HEAD:${DEST}`).includes('\r'), false);
+  assert.deepEqual(t.rodar(['--so-estatico']).falhas('G17'), []);
+  t.limpar();
+});
+
+test('N13 contrato sem aceite: nenhuma verificacao ACEITE_*', () => {
+  const t = novo();
+  assert.deepEqual(codigosAceite(t.rodar()), []);
+  t.limpar();
+});
+
+test('N14 a origem muda depois do despacho: so aviso ACEITE_ORIGEM_MUDOU', () => {
+  const t = aceiteT({ modo: 'despacho' });
+  t.escrever('aceite-origem.mjs', 'outro\n', t.T);
+  const r = t.rodar(['--so-estatico']);
+  assert.deepEqual(r.falhas('G17'), []);
+  assert.ok(r.tem('G17', 'ACEITE_ORIGEM_MUDOU', 'aviso'));
+  t.limpar();
 });
