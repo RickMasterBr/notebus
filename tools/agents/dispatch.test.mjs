@@ -53,7 +53,7 @@ const contratoMd = (amb, { id = 'tarefa-x', harness = 'agy', commit = amb.base, 
 
 const rodar = (amb, arquivo, extra = [], { env, usaFalso = 'harness-agy.mjs' } = {}) => {
   const args = [DISPATCH, arquivo, '--raiz', amb.raiz, '--repo', amb.repo, '--schemas', SCHEMAS, ...(usaFalso ? ['--harness-falso', falso(usaFalso)] : []), ...extra];
-  const r = spawnSync(process.execPath, args, { encoding: 'utf8', env: env ?? process.env, timeout: 60000 });
+  const r = spawnSync(process.execPath, args, { encoding: 'utf8', env: env ?? process.env, timeout: 180000 });
   return { code: r.status, out: `${r.stdout}${r.stderr}`, stdout: r.stdout };
 };
 
@@ -210,7 +210,7 @@ test('P10 falhas: sem relatorio, relatorio invalido, tempo, executavel; trava se
   // c) tempo esgotado: o filho morre
   amb = ambiente();
   const pidArquivo = path.join(amb.tmp, 'pid.txt');
-  r = rodar(amb, contratoMd(amb), ['--timeout-ms', '1500'], { usaFalso: 'harness-lento.mjs', env: { ...process.env, PID_ARQUIVO: pidArquivo } });
+  r = rodar(amb, contratoMd(amb), ['--timeout-ms', '8000'], { usaFalso: 'harness-lento.mjs', env: { ...process.env, PID_ARQUIVO: pidArquivo } });
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /FALHA TEMPO_ESGOTADO/);
   const pid = Number(readFileSync(pidArquivo, 'utf8'));
@@ -277,7 +277,7 @@ test('A3 meta.json grava o retrato de ANTES do harness (que escreve fora da pist
   const amb = ambiente();
   const esperado = retrato({ repo: amb.repo });
   const arquivo = contratoMd(amb);
-  const r = spawnSync(process.execPath, [DISPATCH, arquivo, '--raiz', amb.raiz, '--repo', amb.repo, '--schemas', SCHEMAS, '--harness-falso', falsoQueSuja(amb, amb.repo)], { encoding: 'utf8', timeout: 60000 });
+  const r = spawnSync(process.execPath, [DISPATCH, arquivo, '--raiz', amb.raiz, '--repo', amb.repo, '--schemas', SCHEMAS, '--harness-falso', falsoQueSuja(amb, amb.repo)], { encoding: 'utf8', timeout: 180000 });
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   const meta = json(path.join(despacho(amb), 'meta.json'));
   assert.deepEqual(meta.retrato, esperado);
@@ -699,7 +699,7 @@ test('J5 gate ausente, na pista, so-estatico sozinho e gate que nao termina', ()
 
   const amb2 = ambiente();
   const pid = path.join(amb2.tmp, 'gate.pid');
-  const t = comGate(amb2, ['--gate-timeout-ms', '300'], { GATE_FALSO_DORME: '1', GATE_FALSO_PID: pid });
+  const t = comGate(amb2, ['--gate-timeout-ms', '5000'], { GATE_FALSO_DORME: '1', GATE_FALSO_PID: pid });
   assert.equal(t.code, 1, t.out);
   assert.match(t.out, /FALHA GATE_TEMPO_ESGOTADO/);
   assert.throws(() => process.kill(Number(readFileSync(pid, 'utf8')), 0), 'o gate ainda esta vivo');

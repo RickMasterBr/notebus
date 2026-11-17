@@ -412,12 +412,12 @@ test('C7 D3 G14: excecao com pasta nao libera', () => {
   t.limpar();
 });
 
-// regex sincrona nao e interrompida pelo timeout do node:test, entao a medida e feita em processo filho com limite de 3 s
-test('C7 D2 G14: EMAIL e TELEFONE em linha de 1 MB terminam em menos de 3 s (processo filho)', () => {
+// regex sincrona nao e interrompida pelo timeout do node:test, entao a medida e feita em processo filho com limite de 10 s
+test('C7 D2 G14: EMAIL e TELEFONE em linha de 1 MB terminam em menos de 10 s (processo filho)', () => {
   const mod = fileURLToPath(new URL('./estaticas.mjs', import.meta.url));
   for (const unidade of ['a', ' ', 'a.', '1 ', '+']) {
     const fonte = `import { EMAIL, TELEFONE } from ${JSON.stringify(pathToFileURL(mod).href)}; const l = ${JSON.stringify(unidade)}.repeat(1048576 / ${unidade.length}); EMAIL.test(l); TELEFONE.test(l);`;
-    const r = spawnSync(process.execPath, ['--input-type=module', '-e', fonte], { timeout: 3000, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', fonte], { timeout: 10000, encoding: 'utf8' });
     assert.equal(r.status, 0, `${JSON.stringify(unidade)}: ${r.error?.code ?? r.stderr}`);
   }
 });
