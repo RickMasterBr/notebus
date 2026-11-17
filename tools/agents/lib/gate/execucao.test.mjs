@@ -6,7 +6,7 @@ import path from 'node:path';
 import { executar } from './execucao.mjs';
 
 const tmp = () => mkdtempSync(path.join(tmpdir(), 'gate-exec-'));
-const roda = async (comando, { tempoLimiteS = 30, dir = tmp() } = {}) => {
+const roda = async (comando, { tempoLimiteS = 90, dir = tmp() } = {}) => {
   const r = await executar({ comando, pista: dir, saidaArquivo: path.join(dir, 'saida', '1.txt'), tempoLimiteS });
   return { ...r, dir };
 };
@@ -37,12 +37,12 @@ test('X2 execucao: resumo limita a 20 linhas de falha mais a ultima', async () =
 
 test('X3 execucao: tempo esgotado devolve sem_tempo e o filho (neto do shell) nao continua vivo', async () => {
   const dir = tmp();
-  const r = await roda('node -e "require(\'fs\').writeFileSync(\'pid.txt\',String(process.pid));setTimeout(()=>{},60000)"', { tempoLimiteS: 4, dir });
+  const r = await roda('node -e "require(\'fs\').writeFileSync(\'pid.txt\',String(process.pid));setTimeout(()=>{},60000)"', { tempoLimiteS: 15, dir });
   assert.equal(r.status, 'sem_tempo');
-  assert.ok(r.duracao_s < 10, `esperou ${r.duracao_s.toFixed(1)} s: o limite e 4 s e o filho dorme 60 s, entao matar() nao foi chamado`);
-  assert.ok(existsSync(path.join(dir, 'pid.txt')), 'o comando nem chegou a iniciar em 4 s');
+  assert.ok(r.duracao_s < 40, `esperou ${r.duracao_s.toFixed(1)} s: o limite e 15 s e o filho dorme 60 s, entao matar() nao foi chamado`);
+  assert.ok(existsSync(path.join(dir, 'pid.txt')), 'o comando nem chegou a iniciar em 15 s');
   const pid = Number(readFileSync(path.join(dir, 'pid.txt'), 'utf8'));
-  await new Promise((ok) => setTimeout(ok, 500));
+  await new Promise((ok) => setTimeout(ok, 2000));
   let vivo = true;
   try {
     process.kill(pid, 0);

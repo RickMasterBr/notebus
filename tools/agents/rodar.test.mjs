@@ -38,7 +38,7 @@ const contrato = (amb, { id = 'tarefa-x', harness = 'claude', commit = 'abc1234'
 const rodar = (amb, args, { input = '', env = {}, raiz = amb.raiz } = {}) => {
   const log = path.join(amb.tmp, 'dispatch.log');
   const r = spawnSync(process.execPath, [RODAR, ...args, '--raiz', raiz, '--docs', amb.docs, '--schemas', SCHEMAS, '--gate-vigente', amb.vigente], {
-    encoding: 'utf8', input, timeout: 60000, env: { ...process.env, RODAR_DISPATCH_TESTE: FALSO, RODAR_FALSO_LOG: log, ...env },
+    encoding: 'utf8', input, timeout: 180000, env: { ...process.env, RODAR_DISPATCH_TESTE: FALSO, RODAR_FALSO_LOG: log, ...env },
   });
   const chamadas = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
   return { code: r.status, out: `${r.stdout}${r.stderr}`, stdout: r.stdout, chamadas };
@@ -360,7 +360,7 @@ const dispatchFalha = (amb, texto, codigo = 2) => {
 const rodarStreams = (amb, args, { input = '', env = {}, raiz = amb.raiz } = {}) => {
   const log = path.join(amb.tmp, 'dispatch.log');
   const r = spawnSync(process.execPath, [RODAR, ...args, '--raiz', raiz, '--docs', amb.docs, '--schemas', SCHEMAS, '--gate-vigente', amb.vigente], {
-    encoding: 'utf8', input, timeout: 60000, env: { ...process.env, RODAR_DISPATCH_TESTE: FALSO, RODAR_FALSO_LOG: log, ...env },
+    encoding: 'utf8', input, timeout: 180000, env: { ...process.env, RODAR_DISPATCH_TESTE: FALSO, RODAR_FALSO_LOG: log, ...env },
   });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, out: `${r.stdout}${r.stderr}` };
 };

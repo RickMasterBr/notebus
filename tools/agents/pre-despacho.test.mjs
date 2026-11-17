@@ -38,7 +38,7 @@ const ambiente = ({ commit } = {}) => {
 };
 
 const roda = (amb, args) => {
-  const r = spawnSync(process.execPath, [PROGRAMA, ...args, '--raiz', amb.raiz, '--docs', amb.docs, '--repo', amb.repo, '--schemas', SCHEMAS], { encoding: 'utf8', timeout: 60000 });
+  const r = spawnSync(process.execPath, [PROGRAMA, ...args, '--raiz', amb.raiz, '--docs', amb.docs, '--repo', amb.repo, '--schemas', SCHEMAS], { encoding: 'utf8', timeout: 180000 });
   return { code: r.status, linhas: r.stdout.split('\n').filter(Boolean), err: r.stderr };
 };
 

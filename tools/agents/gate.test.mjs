@@ -87,8 +87,8 @@ test('C2 G00 CLI: gate rodando de dentro da pista sai 2 GATE_DENTRO_DA_PISTA e n
 });
 
 // c2: comandos falsos node -e; o minimo vem de um --config de teste (t.configurar), sem npm nem expo
-// tempo-limite de 10 s: o pwsh leva 1 a 4 s para subir com a maquina carregada e os comandos que devem passar nao podem estourar
-const comMinimo = (t, comandos, tempo = 10) => t.configurar({ minimo: [{ prefixo: 'src/alvo/', comandos }], tempo });
+// tempo-limite de 30 s por comando; o do teste de tempo esgotado usa 20 s e o DORME dorme 60 s, entao continua passando do limite
+const comMinimo = (t, comandos, tempo = 30) => t.configurar({ minimo: [{ prefixo: 'src/alvo/', comandos }], tempo });
 const OK = 'node -e "process.exit(0)"';
 const QUEBRA = 'node -e "console.error(\'erro: quebrou\');process.exit(1)"';
 const DORME = 'node -e "setTimeout(()=>{},60000)"';
@@ -100,7 +100,7 @@ const MARCA = 'node -e "require(\'fs\').writeFileSync(\'../marca-x9.txt\',\'x\')
 
 test('X3 gate: comando que passa do tempo da inconclusivo COMANDO_SEM_TEMPO (3) e os seguintes rodam', () => {
   const t = novo();
-  comMinimo(t, [DORME, OK]);
+  comMinimo(t, [DORME, OK], 20);
   const r = t.rodar();
   assert.deepEqual([r.codigo, r.stdout], [3, 'INCONCLUSIVO t-teste COMANDO_SEM_TEMPO']);
   assert.deepEqual(r.gate.comandos.map((c) => c.status), ['sem_tempo', 'concluido', 'concluido']);

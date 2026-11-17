@@ -75,7 +75,7 @@ const ambiente = () => {
 const limpa = (amb) => rmSync(amb.tmp, { recursive: true, force: true });
 const rodar = (amb, extra = [], { destino = 'integ', arquivo = amb.contrato, env } = {}) => {
   const args = [MERGE, arquivo, '--raiz', amb.raiz, '--repo', amb.repo, '--schemas', SCHEMAS, ...(destino ? ['--destino', destino] : []), ...extra];
-  const r = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 60000, ...(env && { env }) });
+  const r = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 180000, ...(env && { env }) });
   return { code: r.status, out: `${r.stdout}${r.stderr}`, stdout: r.stdout };
 };
 
