@@ -75,6 +75,25 @@ const regras = (c) => {
     const o = outros.find((o) => dentro(a, o) || dentro(o, a));
     if (o !== undefined) add('LISTAS_SE_SOBREPOEM', `/arquivos_permitidos/${i}`, `${p} se sobrepoe a arquivos_de_outro_worker (${o})`);
   });
+  // aceite (ideia 311): o worker nao toca o destino; o comando do aceite roda na validacao
+  const destinos = new Set();
+  strings(c.aceite).forEach((a, i) => {
+    if (!ehObjeto(a)) return;
+    for (const campo of ['origem', 'destino']) {
+      const n = typeof a[campo] === 'string' ? a[campo].replace(/\\/g, '/') : null;
+      if (n !== null && (n.startsWith('/') || /^[a-z]:/i.test(n) || n.split('/').some((seg) => seg === '..' || /[. ]$/.test(seg)) || !n.trim())) {
+        add('CAMINHO_INVALIDO', `/aceite/${i}/${campo}`, `caminho invalido: ${a[campo]}`);
+      }
+    }
+    if (typeof a.destino !== 'string') return;
+    const d = a.destino.replace(/\\/g, '/');
+    if (d.toLowerCase().split('/')[0] === '.agent') add('CAMINHO_RESERVADO', `/aceite/${i}/destino`, `.agent e implicito: ${a.destino}`);
+    if (!/\.aceite\.test\.[^/]+$/i.test(d)) add('ACEITE_NOME', `/aceite/${i}/destino`, `o destino deve terminar em .aceite.test.<ext>: ${a.destino}`);
+    if (casa(strings(c.arquivos_permitidos).filter((x) => typeof x === 'string'), d)) add('ACEITE_DESTINO_PERMITIDO', `/aceite/${i}/destino`, `${a.destino} esta em arquivos_permitidos: o worker nao pode tocar o aceite`);
+    if (destinos.has(norm(d))) add('ACEITE_REPETIDO', `/aceite/${i}/destino`, `destino repetido: ${a.destino}`);
+    destinos.add(norm(d));
+    if (typeof a.comando === 'string' && !strings(c.comandos_validacao).some((x) => typeof x === 'string' && x.trim() === a.comando.trim())) add('ACEITE_COMANDO_FORA', `/aceite/${i}/comando`, `o comando do aceite nao esta em comandos_validacao: ${a.comando}`);
+  });
   const vistos = new Set();
   strings(c.criterios).forEach((k, i) => {
     if (typeof k !== 'string') return;

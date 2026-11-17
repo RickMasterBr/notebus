@@ -318,3 +318,63 @@ test('so le: nada muda na raiz nem no repositorio, mesmo com FALTA', () => {
   assert.equal(git(amb.repo, 'for-each-ref'), antesRefs);
   limpa(amb);
 });
+
+// aceite vermelho (ideia 311)
+const CMD_ACEITE = 'node --test tools/x.aceite.test.mjs';
+const ACEITE = { origem: 'x.aceite.test.mjs', destino: 'tools/x.aceite.test.mjs', comando: CMD_ACEITE };
+const corpoAceite = (esperado) => `import { x } from './x.mjs';\nimport { test } from 'node:test';\nimport assert from 'node:assert/strict';\ntest('a', () => assert.equal(x, ${esperado}));\n`;
+const comAceite = (amb, esperado, aceite = ACEITE, mudar = {}) => {
+  if (esperado !== null) writeFileSync(path.join(amb.tmp, 'x.aceite.test.mjs'), corpoAceite(esperado));
+  escreve(amb, { comandos_validacao: [CMD_ACEITE], aceite: [aceite], ...mudar });
+  return rodar(amb);
+};
+const codigosAceite = (linhas) => linhas.filter((l) => l.codigo.startsWith('ACEITE_')).map((l) => `${l.nivel} ${l.codigo}`);
+
+test('aceite: vermelho na base da OK ACEITE_VERMELHO e PRONTO', () => {
+  const amb = ambiente();
+  const linhas = comAceite(amb, 2);
+  assert.deepEqual(codigosAceite(linhas), ['OK ACEITE_VERMELHO']);
+  assert.deepEqual(veredito(linhas), { texto: 'PRONTO', codigo: 0 }, linhas.map(formatar).join('\n'));
+  for (const l of linhas) assert.match(formatar(l), /^(OK|FALTA|AVISO) [A-Z_]+ [\x20-\x7E]+$/);
+  limpa(amb);
+});
+
+test('aceite: que ja passa na base da FALTA ACEITE_JA_PASSA e NAO PRONTO', () => {
+  const amb = ambiente();
+  const linhas = comAceite(amb, 1);
+  assert.deepEqual(codigosAceite(linhas), ['FALTA ACEITE_JA_PASSA']);
+  assert.equal(veredito(linhas).texto, 'NAO PRONTO');
+  limpa(amb);
+});
+
+test('aceite: origem ausente da FALTA ACEITE_ORIGEM', () => {
+  const amb = ambiente();
+  assert.deepEqual(codigosAceite(comAceite(amb, null)), ['FALTA ACEITE_ORIGEM']);
+  limpa(amb);
+});
+
+test('aceite: destino ja na base da FALTA ACEITE_NA_BASE', () => {
+  const amb = ambiente({ arquivos: { 'tools/x.mjs': 'export const x = 1;\n', 'tools/x.aceite.test.mjs': '//\n' } });
+  assert.deepEqual(codigosAceite(comAceite(amb, 2)), ['FALTA ACEITE_NA_BASE']);
+  limpa(amb);
+});
+
+test('aceite: comando que nao existe da FALTA ACEITE_NAO_RODOU', () => {
+  const amb = ambiente();
+  const linhas = comAceite(amb, 2, { ...ACEITE, comando: 'naoexiste123' }, { comandos_validacao: ['naoexiste123'] });
+  assert.deepEqual(codigosAceite(linhas), ['FALTA ACEITE_NAO_RODOU']);
+  limpa(amb);
+});
+
+test('aceite: contrato sem aceite nao ganha nenhuma linha ACEITE_*', () => {
+  const amb = ambiente();
+  escreve(amb);
+  assert.deepEqual(codigosAceite(rodar(amb)), []);
+  limpa(amb);
+});
+
+test('aceite: entrada malformada com base valida nao lanca e nao ganha linha', () => {
+  const amb = ambiente();
+  assert.deepEqual(codigosAceite(comAceite(amb, null, { origem: 3 })), []);
+  limpa(amb);
+});

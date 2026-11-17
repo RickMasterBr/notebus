@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { extrairCabecalho, lerContrato, ContratoErro } from './contrato.mjs';
+import { lerAceites, rodarNaBase } from './aceite.mjs';
 import { lerCommitVigente, caminhoGate } from './rodar.mjs';
 import { lerAtivasSemApagar, MAX_DESPACHOS } from './trava.mjs';
 
@@ -160,6 +161,30 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
   const fora = [...new Set(le.map((x) => x.teste))].filter((t) => !cmds.includes(barra(t)) && !cmds.includes(path.posix.basename(barra(t))));
   const lista = fora.slice(0, 5).join(', ') + (fora.length > 5 ? ` e mais ${fora.length - 5}` : '');
   confere('LE_O_TEXTO_SEM_COMANDO', fora.length ? `teste que le o texto fora dos comandos de validacao: ${lista}` : '', 'todo teste que le o texto de arquivo permitido esta nos comandos', manual ? 'AVISO' : 'FALTA');
+
+  // aceite vermelho (ideia 311): o teste entregue com o contrato tem de existir, ser novo na base e FALHAR na base
+  if (Array.isArray(c.aceite) && c.aceite.length && typeof commit === 'string' && HEX.test(commit)) {
+    for (const a of lerAceites(c, contrato)) {
+      if (!existsSync(a.origem)) {
+        add('FALTA', 'ACEITE_ORIGEM', `arquivo de aceite nao existe: ${a.origemRel}`);
+        continue;
+      }
+      let naBase = true;
+      try {
+        gitLer(repo, ['show', `${commit}:${a.destino}`]);
+      } catch {
+        naBase = false;
+      }
+      if (naBase) {
+        add('FALTA', 'ACEITE_NA_BASE', `${a.destino} ja existe na base: o aceite nao pode sobrescrever arquivo rastreado`);
+        continue;
+      }
+      const r = rodarNaBase({ contrato: c, aceite: a, repo, raiz });
+      if (r.estado === 'vermelho') add('OK', 'ACEITE_VERMELHO', `${a.destino} falha na base (${r.resumo})`);
+      else if (r.estado === 'verde') add('FALTA', 'ACEITE_JA_PASSA', `${a.destino} ja passa na base: o contrato pede o que ja existe`);
+      else add('FALTA', 'ACEITE_NAO_RODOU', `${a.destino} nao rodou na base: ${r.resumo}`);
+    }
+  }
 
   const ini = texto.search(/^## 10\./m);
   const resto = ini < 0 ? '' : texto.slice(ini);
