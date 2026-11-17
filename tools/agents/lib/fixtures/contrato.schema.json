@@ -42,6 +42,20 @@
     },
     "criterios": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Um por criterio de aceitacao; o gate exige um item do relatorio para cada." },
     "ideias": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+    "aceite": {
+      "type": "array",
+      "description": "Teste de aceitacao entregue pela coordenacao junto do contrato (ideia 311). origem: relativa a pasta do contrato; destino: caminho no repositorio do app; comando: igual a um item de comandos_validacao.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["origem", "destino", "comando"],
+        "properties": {
+          "origem": { "type": "string", "minLength": 1 },
+          "destino": { "type": "string", "minLength": 1 },
+          "comando": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "excecoes_gate": {
       "type": "array",
       "description": "Unico jeito de liberar o que o gate reprova por padrao (G06, G07, G08, G14). Escrito pela coordenacao e aprovado pelo Rick. G06: caminho pode ser pasta (termina em /); G07, G08 e G14: arquivo exato.",

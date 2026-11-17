@@ -190,3 +190,48 @@ test('A1 a copia do schema traz properties.excecoes_gate igual ao bloco do contr
   };
   assert.deepEqual(JSON.parse(readFileSync(schemaPath, 'utf8')).properties.excecoes_gate, esperado);
 });
+
+// aceite (ideia 311)
+const ACE = { origem: 'a.aceite.test.mjs', destino: 'tests/a.aceite.test.mjs', comando: 'node --test' };
+const aceErro = (aceite, extra = {}) => erra(() => lerMut({ aceite, ...extra })).map((e) => `${e.codigo} ${e.caminho}`);
+
+test('aceite: contrato bom passa e o campo segue no retorno', () => {
+  assert.deepEqual(lerMut({ aceite: [ACE] }).aceite, [ACE]);
+});
+
+test('aceite: contrato sem aceite nao ganha erro nem campo', () => {
+  assert.equal('aceite' in lerMut({}), false);
+});
+
+test('aceite: schema reprova campo a mais e texto vazio', () => {
+  assert.ok(codigos(erra(() => lerMut({ aceite: [{ ...ACE, extra: 1 }] }))).includes('SCHEMA'));
+  assert.ok(codigos(erra(() => lerMut({ aceite: [{ ...ACE, comando: '' }] }))).includes('SCHEMA'));
+});
+
+test('aceite: ACEITE_NOME', () => {
+  assert.deepEqual(aceErro([{ ...ACE, destino: 'tests/a.test.mjs' }]), ['ACEITE_NOME /aceite/0/destino']);
+});
+
+test('aceite: ACEITE_DESTINO_PERMITIDO', () => {
+  assert.deepEqual(aceErro([ACE], { arquivos_permitidos: ['tests/'] }), ['ACEITE_DESTINO_PERMITIDO /aceite/0/destino']);
+});
+
+test('aceite: ACEITE_COMANDO_FORA', () => {
+  assert.deepEqual(aceErro([{ ...ACE, comando: 'node --test outro' }]), ['ACEITE_COMANDO_FORA /aceite/0/comando']);
+});
+
+test('aceite: ACEITE_REPETIDO', () => {
+  assert.deepEqual(aceErro([ACE, { ...ACE, destino: 'TESTS\\a.aceite.test.mjs' }]), ['ACEITE_REPETIDO /aceite/1/destino']);
+});
+
+test('aceite: CAMINHO_INVALIDO em origem e em destino', () => {
+  assert.deepEqual(aceErro([{ ...ACE, origem: '../a.aceite.test.mjs' }]), ['CAMINHO_INVALIDO /aceite/0/origem']);
+  assert.deepEqual(aceErro([{ ...ACE, origem: '/abs/a.aceite.test.mjs' }]), ['CAMINHO_INVALIDO /aceite/0/origem']);
+  for (const destino of ['../x.aceite.test.mjs', 'C:\\x.aceite.test.mjs', 'pasta./x.aceite.test.mjs', 'pasta /x.aceite.test.mjs']) {
+    assert.ok(aceErro([{ ...ACE, destino }]).includes('CAMINHO_INVALIDO /aceite/0/destino'), destino);
+  }
+});
+
+test('aceite: CAMINHO_RESERVADO', () => {
+  assert.deepEqual(aceErro([{ ...ACE, destino: '.agent/a.aceite.test.mjs' }]), ['CAMINHO_RESERVADO /aceite/0/destino']);
+});
