@@ -1,11 +1,13 @@
 appId: com.rickmasterbr.notebus
 ---
-# T-95: Dynamic Type em 5 telas principais
+# T-95: Dynamic Type nas telas principais
 # 1. Início
 # 2. TL-02 Ponto (Arrabalde)
 # 3. TL-05 Daqui para a frente
 # 4. TL-03 Registrar
 # 5. TL-04 Ir para X (Facul)
+# 6. TL-08 Registros
+# 7. Tela de viagem (quando houver viagem)
 # Tira uma captura de cada tela e confere que "no ponto às" e "sair às" estão visíveis inteiros.
 
 - launchApp:
@@ -75,6 +77,34 @@ appId: com.rickmasterbr.notebus
 - assertVisible:
     text: ".*sair às.*"
 - takeScreenshot: "05-ir-para"
-# Fecha Ir para
+# Fecha Ir para (volta ao Início)
 - tapOn:
     text: "Fechar"
+- extendedWaitUntil:
+    visible:
+      text: "Registros.*"
+    timeout: 8000
+
+# 6. TL-08 Registros (botão do mapa)
+- tapOn:
+    text: "Registros.*"
+- assertVisible:
+    text: "Registros"
+- takeScreenshot: "06-registros"
+# Volta ao Início pelo gesto da borda
+- swipe:
+    start: 2%, 50%
+    end: 60%, 50%
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# 7. Tela de viagem (só se houver o cartão "Em viagem" visível)
+- runFlow:
+    when:
+      visible: "Em viagem.*"
+    commands:
+      - tapOn:
+          text: "Em viagem.*"
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - takeScreenshot: "07-viagem"

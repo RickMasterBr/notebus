@@ -45,6 +45,7 @@ import { homeCardsPlan } from "../data/homeCards";
 import { homeGuide } from "../data/homeGuide";
 import { homePendingInfo } from "../data/homePending";
 import { homeFadeHeight, homeFadeOpacity, homeFadeProgress } from "../data/homeFade";
+import { homeAxLayout } from "../data/homeAxLayout";
 import { nextPhraseHeight, phraseMounted, phraseVisible } from "../data/homePhraseVisible";
 import { homeSmallDetent, nextSnapSmall } from "../data/homeSmallDetent";
 import { initialDetent } from "../data/homeStart";
@@ -53,7 +54,7 @@ import { NEW_LINE_ID } from "../data/lineForm";
 import { dismissHomeGuide, isHomeGuideDismissed, readHomeGuideFacts, type HomeGuideFactsResult } from "../db/homeGuide";
 import { getSharedDb } from "../db/sharedDb";
 import { t } from "../i18n";
-import { elevation, radius, space, type, useTheme } from "../theme";
+import { elevation, minTouch, radius, space, type, useTheme } from "../theme";
 import { PlaceIconGlyph, PlusGlyph } from "../ui/Glyphs";
 import { HomePhrase } from "../ui/HomePhrase";
 import { OfflineMapCard } from "../ui/OfflineMapCard";
@@ -229,6 +230,7 @@ export function HomeSheet() {
   // Topo da folha, medido pela biblioteca (já com a área segura de cima): o botão "Registrar" sobe e desce com ele.
   // Começa fora da tela até a primeira medida.
   const window = useWindowDimensions();
+  const ax = homeAxLayout(window.fontScale);
   const sheetTop = useSharedValue(window.height + 200);
   const fabStyle = useAnimatedStyle(() => ({ transform: [{ translateY: sheetTop.value - REGISTER_BUTTON_HEIGHT - space.md }] }));
   // `snapPoints` só troca de identidade com a gaveta parada: o `small` novo espera o fim do arrasto (E-09 Bloco 20b).
@@ -456,11 +458,22 @@ export function HomeSheet() {
               </Animated.View>
             </>
           ) : null}
-          <View collapsable={false} onLayout={(e) => {
+          <View
+            collapsable={false}
+            style={ax.register === "bar" ? styles.pillWithBar : undefined}
+            onLayout={(e) => {
               const measured = e.nativeEvent.layout.height;
               setPillHeight((prev) => nextPhraseHeight(prev, measured));
-            }}>
+            }}
+          >
             <SearchPill ref={pill} onPress={() => dispatch({ type: "push", sheet: { kind: "search" } })} />
+            {ax.register === "bar" ? (
+              <RegisterButton
+                variant="bar"
+                disabled={schedule.status !== "ready"}
+                onPress={() => dispatch({ type: "push", sheet: { kind: "board", stopId: null } })}
+              />
+            ) : null}
           </View>
           {/* Lista com altura fixa (a da folha aberta); ver o registro E-02. No detent pequeno esta parte fica abaixo da
               borda da tela: fora da leitura do VoiceOver até a folha subir. */}
@@ -475,29 +488,33 @@ export function HomeSheet() {
               contentContainerStyle={{ paddingTop: space.md, paddingBottom: insets.bottom + space.md }}
               showsVerticalScrollIndicator={false}
             >
-              {/* Faixa horizontal de atalhos de destino (E-05 §4.3, Item 3.1) */}
-              {places.status === "ready" ? (
-                <View style={styles.shortcutsContainer}>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.shortcutsStrip}
-                  >
+              {/* Faixa horizontal de atalhos de destino (E-05 §4.3, Item 3.1) ou lista vertical do AX4 em diante (D-398) */}
+              {places.status === "ready" ? (() => {
+                const isList = ax.shortcuts === "list";
+                const items = (
+                  <>
                     {places.shortcuts.map((place) => (
                       <Pressable
                         key={place.id}
                         accessibilityRole="button"
                         accessibilityLabel={place.name}
                         onPress={() => void openGotoOrNewOption(dispatch, places, place.id)}
-                        style={({ pressed }) => [styles.shortcutItem, pressedStyle(pressed)]}
+                        style={({ pressed }) => [
+                          isList ? styles.shortcutRow : styles.shortcutItem,
+                          pressedStyle(pressed),
+                        ]}
                       >
                         <View style={[styles.shortcutCircle, { backgroundColor: colors.fill }]}>
                           <PlaceIconGlyph icon={place.icon} color={colors.accent} size={24} />
                         </View>
                         <Text
-                          numberOfLines={1}
-                          ellipsizeMode="tail"
-                          style={[type.caption, { color: colors.text, fontWeight: "500", textAlign: "center" }]}
+                          numberOfLines={isList ? undefined : 1}
+                          ellipsizeMode={isList ? undefined : "tail"}
+                          style={[
+                            type.caption,
+                            isList ? styles.shortcutRowLabel : styles.shortcutItemLabel,
+                            { color: colors.text },
+                          ]}
                         >
                           {place.name}
                         </Text>
@@ -507,21 +524,43 @@ export function HomeSheet() {
                       accessibilityRole="button"
                       accessibilityLabel={t("home.shortcut.add")}
                       onPress={() => dispatch({ type: "push", sheet: { kind: "place" } })}
-                      style={({ pressed }) => [styles.shortcutItem, pressedStyle(pressed)]}
+                      style={({ pressed }) => [
+                        isList ? styles.shortcutRow : styles.shortcutItem,
+                        pressedStyle(pressed),
+                      ]}
                     >
                       <View style={[styles.shortcutCircle, styles.addShortcutCircle, { borderColor: colors.textSecondary }]}>
                         <PlusGlyph color={colors.textSecondary} />
                       </View>
                       <Text
-                        numberOfLines={1}
-                        style={[type.caption, { color: colors.textSecondary, fontWeight: "500", textAlign: "center" }]}
+                        numberOfLines={isList ? undefined : 1}
+                        style={[
+                          type.caption,
+                          isList ? styles.shortcutRowLabel : styles.shortcutItemLabel,
+                          { color: colors.textSecondary },
+                        ]}
                       >
                         {t("home.shortcut.add")}
                       </Text>
                     </Pressable>
-                  </ScrollView>
-                </View>
-              ) : null}
+                  </>
+                );
+                return (
+                  <View style={styles.shortcutsContainer}>
+                    {isList ? (
+                      <View style={styles.shortcutsList}>{items}</View>
+                    ) : (
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.shortcutsStrip}
+                      >
+                        {items}
+                      </ScrollView>
+                    )}
+                  </View>
+                );
+              })() : null}
               {guideCard ? (
                 <View style={styles.guideContainer}>
                   <HomeGuideCard
@@ -619,12 +658,14 @@ export function HomeSheet() {
       </BottomSheet>
       {/* Botão flutuante (4.1 §4): acima do topo da folha, canto de baixo à direita, em qualquer detent. Depois da folha na
           ordem de desenho, para ficar por cima do fundo transparente do médio e do grande (D-145). */}
-      <Animated.View pointerEvents="box-none" style={[styles.fab, fabStyle]}>
-        <RegisterButton
-          disabled={schedule.status !== "ready"}
-          onPress={() => dispatch({ type: "push", sheet: { kind: "board", stopId: null } })}
-        />
-      </Animated.View>
+      {ax.register === "floating" ? (
+        <Animated.View pointerEvents="box-none" style={[styles.fab, fabStyle]}>
+          <RegisterButton
+            disabled={schedule.status !== "ready"}
+            onPress={() => dispatch({ type: "push", sheet: { kind: "board", stopId: null } })}
+          />
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
@@ -659,6 +700,9 @@ const styles = StyleSheet.create({
   shortcutsContainer: {
     marginBottom: space.sm,
   },
+  pillWithBar: {
+    gap: space.sm,
+  },
   guideContainer: {
     marginBottom: space.sm,
   },
@@ -667,10 +711,30 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingVertical: space.xs,
   },
+  shortcutsList: {
+    flexDirection: "column",
+    gap: space.xs,
+    paddingVertical: space.xs,
+  },
   shortcutItem: {
     width: 68,
     alignItems: "center",
     gap: 6,
+  },
+  shortcutRow: {
+    minHeight: minTouch,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingVertical: space.xs,
+  },
+  shortcutItemLabel: {
+    fontWeight: "500",
+    textAlign: "center",
+  },
+  shortcutRowLabel: {
+    flex: 1,
+    fontWeight: "500",
   },
   shortcutCircle: {
     width: 52,

@@ -10,10 +10,23 @@ import { elevation, radius, space, useTheme } from "../theme";
 import { PlusGlyph } from "./Glyphs";
 
 export const REGISTER_BUTTON_HEIGHT = 48;
+/** Altura mínima da variante em barra do botão "Registrar" do AX4 em diante (D-398). */
+export const REGISTER_BAR_MIN_HEIGHT = 52;
 
-export function RegisterButton({ onPress, disabled = false }: { onPress: () => void; disabled?: boolean }) {
+export type RegisterButtonVariant = "pill" | "bar";
+
+export function RegisterButton({
+  onPress,
+  disabled = false,
+  variant = "pill",
+}: {
+  onPress: () => void;
+  disabled?: boolean;
+  variant?: RegisterButtonVariant;
+}) {
   const { colors } = useTheme();
   const fg = disabled ? colors.textSecondary : colors.onAccent;
+  const isBar = variant === "bar";
   return (
     <Pressable
       accessibilityRole="button"
@@ -22,14 +35,14 @@ export function RegisterButton({ onPress, disabled = false }: { onPress: () => v
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.button,
+        isBar ? styles.bar : styles.button,
         disabled ? { backgroundColor: colors.fill } : [{ backgroundColor: colors.accent }, elevation.card],
         // Pressionado: encolhe para 96% (4.5 §2.5, 100 ms), antes de qualquer resultado.
         pressed && { transform: [{ scale: 0.96 }] },
       ]}
     >
       <PlusGlyph color={fg} />
-      <Text style={[styles.label, { color: fg }]}>{t("home.register_button")}</Text>
+      <Text style={[styles.label, isBar ? styles.barLabel : null, { color: fg }]}>{t("home.register_button")}</Text>
     </Pressable>
   );
 }
@@ -45,5 +58,17 @@ const styles = StyleSheet.create({
     paddingLeft: 14,
     paddingRight: 18,
   },
+  bar: {
+    alignSelf: "stretch",
+    minHeight: REGISTER_BAR_MIN_HEIGHT,
+    borderRadius: radius.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+  },
   label: { fontSize: 17, fontWeight: "600" },
+  barLabel: { flexShrink: 1, textAlign: "center" },
 });
