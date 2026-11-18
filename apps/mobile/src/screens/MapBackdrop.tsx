@@ -20,12 +20,13 @@ import {
   Map,
   UserLocation,
   type CameraRef,
-  type GeoJSONSourceRef,
+  type LayerProps,
   type PressEventWithFeatures,
   type ViewStateChangeEvent,
 } from "@maplibre/maplibre-react-native";
 import { usePositionPermission, usePositionStore } from "../data/PositionProvider";
 import { usePlaces } from "../data/PlacesProvider";
+import { useSchedule } from "../data/ScheduleProvider";
 import { useTestClock } from "../data/TestClockProvider";
 import { useNow } from "../data/NowProvider";
 import { useToast } from "../data/ToastProvider";
@@ -35,8 +36,10 @@ import { useStopLocations } from "../data/StopLocationsProvider";
 import { useStopIndex } from "../data/StopIndexProvider";
 import { useRegistro } from "../data/RegistroProvider";
 import { realNow } from "../data/clock";
+import { mapLayerSpec } from "../data/mapLayers";
 import { waitForPositionFix } from "../data/mapLocate";
-import { buildMapPoints, collectStopsWithRecords } from "../data/mapPoints";
+import { buildMapPoints, collectStopsWithRecords, optionStopIdsOf } from "../data/mapPoints";
+import { type MapTapFeature, resolveMapTap } from "../data/mapTap";
 import {
   canStartMapOpening,
   createMapStarter,
@@ -78,6 +81,7 @@ export function MapBackdrop() {
   const store = usePositionStore();
   const permission = usePositionPermission();
   const places = usePlaces();
+  const schedule = useSchedule();
   const stopLocations = useStopLocations();
   const stopIndex = useStopIndex();
   const { observations } = useRegistro();
@@ -88,7 +92,6 @@ export function MapBackdrop() {
   const stopSheetInset = Math.round(window.height * STOP_SHEET_CAMERA_INSET_RATIO);
 
   const cameraRef = useRef<CameraRef>(null);
-  const geoJsonSourceRef = useRef<GeoJSONSourceRef>(null);
   const [opening, setOpening] = useState<MapOpening | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -111,13 +114,70 @@ export function MapBackdrop() {
     [observations],
   );
 
+  const optionStopIds = useMemo(() => {
+    if (places.status !== "ready" || schedule.status !== "ready") return undefined;
+    return optionStopIdsOf(places.options, schedule.data.patternStopById);
+  }, [places.status, places.options, schedule]);
+
+  const topSheet = state.stack[state.stack.length - 1];
+  const focusLineId = topSheet?.kind === "lineDetail" ? topSheet.lineId : null;
+
+  const { focusStopIds, focusLineColor } = useMemo(() => {
+    if (!focusLineId || schedule.status !== "ready") {
+      return { focusStopIds: null, focusLineColor: null };
+    }
+    const ids = new Set<string>();
+    for (const pat of schedule.data.patterns) {
+      if (schedule.data.patternLineId.get(pat.id) !== focusLineId) continue;
+      for (const s of pat.stops) {
+        ids.add(s.stopId);
+      }
+    }
+    const color = schedule.data.lineInfo.get(focusLineId)?.color ?? null;
+    return { focusStopIds: ids, focusLineColor: color };
+  }, [focusLineId, schedule]);
+
   const pointsGeoJSON = useMemo(() => {
     return buildMapPoints({
       locations: stopLocations.stops,
       names,
       stopsWithRecords,
+      optionStopIds,
+      focusStopIds,
     });
-  }, [stopLocations.stops, names, stopsWithRecords]);
+  }, [stopLocations.stops, names, stopsWithRecords, optionStopIds, focusStopIds]);
+
+  const layers = useMemo(
+    () => mapLayerSpec(colors, theme.name, focusLineColor),
+    [colors, theme.name, focusLineColor],
+  );
+
+  const fittedLineRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusLineId) {
+      fittedLineRef.current = null;
+      return;
+    }
+    if (opening === null || !focusStopIds || focusStopIds.size === 0) return;
+    if (fittedLineRef.current === focusLineId) return;
+    const coords = stopLocations.stops.filter((s) => focusStopIds.has(s.id));
+    if (coords.length === 0) return;
+    fittedLineRef.current = focusLineId;
+    let west = coords[0]!.lon;
+    let east = coords[0]!.lon;
+    let south = coords[0]!.lat;
+    let north = coords[0]!.lat;
+    for (const c of coords) {
+      if (c.lon < west) west = c.lon;
+      if (c.lon > east) east = c.lon;
+      if (c.lat < south) south = c.lat;
+      if (c.lat > north) north = c.lat;
+    }
+    cameraRef.current?.fitBounds([west, south, east, north], {
+      padding: { bottom: stopSheetInset },
+      duration: reduceMotion ? 0 : 600,
+    });
+  }, [focusLineId, opening, focusStopIds, stopLocations.stops, stopSheetInset, reduceMotion]);
 
   const bannerOffset = chosen === null ? 0 : BANNER_BAND;
   const covered = state.stack.length > 1;
@@ -276,10 +336,10 @@ export function MapBackdrop() {
     }
   }, [state.stack.length, state.detent, collapseHome]);
 
-  // Ao tocar num ponto ou grupo no mapa (Item 3)
+  // Ao tocar num ponto no mapa: resolve lado da rua, prioridade das suas ou zoom em grupo denso
   const handleSourcePress = useCallback(
-    async (e: NativeSyntheticEvent<PressEventWithFeatures>) => {
-      // D-180: com a gaveta no médio, qualquer toque num ponto ou cluster apenas recolhe a gaveta ao pequeno
+    (e: NativeSyntheticEvent<PressEventWithFeatures>) => {
+      // D-180: com a gaveta no médio, qualquer toque num ponto apenas recolhe a gaveta ao pequeno
       const policy = mapTouchPolicy(state.detent);
       if (state.stack.length === 1 && !policy.pointTapOpensSheet) {
         if (policy.mapTapCollapses) {
@@ -288,44 +348,45 @@ export function MapBackdrop() {
         return;
       }
 
-      const feature = e.nativeEvent?.features?.[0];
-      if (!feature) return;
-
-      // 1. Grupo (cluster): centraliza com o zoom de expansão sem abrir folha
-      if (feature.properties?.cluster) {
-        const clusterId = feature.properties.cluster_id as number;
-        const coords = (feature.geometry as GeoJSON.Point).coordinates;
-        if (!coords || coords.length < 2) return;
+      const rawFeatures = e.nativeEvent?.features ?? [];
+      const tapFeatures: MapTapFeature[] = [];
+      const featureById = new globalThis.Map<string, { lat: number; lon: number; name: string }>();
+      for (const f of rawFeatures) {
+        const id = f.properties?.id;
+        if (typeof id !== "string" || !id) continue;
+        const coords = (f.geometry as GeoJSON.Point | undefined)?.coordinates;
+        if (!coords || coords.length < 2) continue;
         const lon = coords[0];
         const lat = coords[1];
-        if (typeof lon !== "number" || typeof lat !== "number") return;
+        if (typeof lon !== "number" || typeof lat !== "number") continue;
+        const name = typeof f.properties?.name === "string" ? f.properties.name : "";
+        const mine = Boolean(f.properties?.mine);
+        tapFeatures.push({ id, name, lat, lon, mine });
+        featureById.set(id, { lat, lon, name });
+      }
 
-        let nextZoom: number | null = null;
-        try {
-          if (geoJsonSourceRef.current) {
-            nextZoom = await geoJsonSourceRef.current.getClusterExpansionZoom(clusterId);
-          }
-        } catch {
-          // Fallback se a API nativa falhar
-        }
+      const lngLat = e.nativeEvent?.lngLat;
+      const tap =
+        Array.isArray(lngLat) && lngLat.length >= 2 && typeof lngLat[0] === "number" && typeof lngLat[1] === "number"
+          ? { lat: lngLat[1], lon: lngLat[0] }
+          : null;
 
-        const targetZoom =
-          typeof nextZoom === "number" && !Number.isNaN(nextZoom)
-            ? nextZoom
-            : Math.min(16, currentZoomRef.current + 2);
+      const outcome = resolveMapTap(tapFeatures, tap);
+      if (outcome.kind === "none") return;
 
+      if (outcome.kind === "zoomIn") {
         cameraRef.current?.flyTo({
-          center: [lon, lat],
-          zoom: targetZoom,
+          center: [outcome.lon, outcome.lat],
+          zoom: Math.min(17, currentZoomRef.current + 2),
           duration: reduceMotion ? 0 : 600,
         });
         return;
       }
 
-      // 2. Ponto solto: abre a folha do ponto e centraliza a câmera nele
-      const stopId = feature.properties?.id;
-      const name = feature.properties?.name ?? "";
-      if (!stopId) return;
+      const chosen = featureById.get(outcome.id);
+      if (!chosen) return;
+      const stopId = outcome.id;
+      const { name, lat, lon } = chosen;
 
       const top = state.stack[state.stack.length - 1];
 
@@ -338,12 +399,6 @@ export function MapBackdrop() {
       if (top?.kind === "stop" && top.stopId === stopId) {
         return;
       }
-
-      const coords = (feature.geometry as GeoJSON.Point).coordinates;
-      if (!coords || coords.length < 2) return;
-      const lon = coords[0];
-      const lat = coords[1];
-      if (typeof lon !== "number" || typeof lat !== "number") return;
 
       if (top?.kind === "stop") {
         dispatch({ type: "replace", sheet: { kind: "stop", stopId, name } });
@@ -395,76 +450,17 @@ export function MapBackdrop() {
               zoom: 14,
               padding: { bottom: homeSheetInset },
             }}
-            maxZoom={16}
+            maxZoom={17}
           />
           <GeoJSONSource
             id="stop-points"
-            ref={geoJsonSourceRef}
             data={pointsGeoJSON}
-            cluster={true}
-            clusterRadius={50}
-            clusterMaxZoom={13}
-            hitbox={{ top: 12, right: 12, bottom: 12, left: 12 }}
+            hitbox={{ top: 16, right: 16, bottom: 16, left: 16 }}
             onPress={handleSourcePress}
           >
-            <Layer
-              id="clusters"
-              type="circle"
-              filter={["has", "point_count"]}
-              paint={{
-                "circle-color": colors.accent,
-                "circle-radius": [
-                  "step",
-                  ["get", "point_count"],
-                  16,
-                  10,
-                  22,
-                  50,
-                  28,
-                ],
-                "circle-stroke-width": 2,
-                "circle-stroke-color": theme.name === "dark" ? colors.surface : "#FFFFFF",
-              }}
-            />
-            <Layer
-              id="cluster-count"
-              type="symbol"
-              filter={["has", "point_count"]}
-              layout={{
-                "text-field": "{point_count_abbreviated}",
-                "text-font": ["Noto Sans Regular"],
-                "text-size": 12,
-              }}
-              paint={{
-                "text-color": colors.onAccent,
-              }}
-            />
-            <Layer
-              id="unclustered-points"
-              type="circle"
-              filter={["!", ["has", "point_count"]]}
-              paint={{
-                "circle-radius": 8,
-                "circle-color": [
-                  "case",
-                  ["get", "filled"],
-                  colors.accent,
-                  "transparent",
-                ],
-                "circle-stroke-color": [
-                  "case",
-                  ["get", "filled"],
-                  theme.name === "dark" ? colors.surface : "#FFFFFF",
-                  colors.accent,
-                ],
-                "circle-stroke-width": [
-                  "case",
-                  ["get", "filled"],
-                  1.5,
-                  3,
-                ],
-              }}
-            />
+            {layers.map((layer) => (
+              <Layer key={layer.id} {...(layer as LayerProps)} />
+            ))}
           </GeoJSONSource>
           {permission === "granted" ? <UserLocation /> : null}
         </Map>
