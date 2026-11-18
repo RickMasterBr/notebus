@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RodarErro, parseId, caminhosPadrao } from './lib/rodar.mjs';
 import { conferir, formatar, veredito } from './lib/predespacho.mjs';
+import { modo, colorirSaida } from './lib/cor.mjs';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 // toda saida e ASCII: o PowerShell do Rick mostra acento mal
@@ -36,16 +37,20 @@ const principal = (argv) => {
   const contrato = path.join(docs, 'v1', 'contratos', `${id}.md`);
   if (!existsSync(contrato)) throw new RodarErro('CONTRATO_AUSENTE', `contrato nao encontrado: ${contrato}`);
   const linhas = conferir({ contrato, schemaPath: path.join(schemas, 'contrato.schema.json'), raiz, repo, manual: !!o.manual });
-  for (const l of linhas) console.log(ascii(formatar(l)));
+  const so = modo({ isTTY: process.stdout.isTTY, env: process.env });
+  if (so.humano) console.log();
+  for (const l of linhas) console.log(colorirSaida(ascii(formatar(l)), so.cor));
   const v = veredito(linhas);
-  console.log(v.texto);
+  if (so.humano) console.log();
+  console.log(colorirSaida(v.texto, so.cor));
   return v.codigo;
 };
 
 try {
   process.exitCode = principal(process.argv.slice(2));
 } catch (e) {
-  if (e instanceof RodarErro) console.error(ascii(`FALHA ${e.codigo} ${e.message}`));
-  else console.error(ascii(`FALHA ERRO_INESPERADO ${e.stack ?? e}`));
+  const { cor } = modo({ isTTY: process.stderr.isTTY, env: process.env });
+  if (e instanceof RodarErro) console.error(colorirSaida(ascii(`FALHA ${e.codigo} ${e.message}`), cor));
+  else console.error(colorirSaida(ascii(`FALHA ERRO_INESPERADO ${e.stack ?? e}`), cor));
   process.exitCode = 2;
 }

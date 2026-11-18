@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { atualizarBase } from './lib/base-segura.mjs';
+import { modo, colorirSaida } from './lib/cor.mjs';
 
 const args = process.argv.slice(2);
 const opt = (nome, padrao) => { const i = args.indexOf(`--${nome}`); return i >= 0 ? args[i + 1] : padrao; };
@@ -13,6 +14,7 @@ const repo = opt('repo', '.');
 const para = opt('para', 'main');
 const pasta = path.join(docs, 'v1', 'contratos');
 
+const saida = modo({ isTTY: process.stdout.isTTY, env: process.env });
 const cont = {};
 for (const nome of readdirSync(pasta).filter((n) => n.endsWith('.md')).sort()) {
   const arquivo = path.join(pasta, nome);
@@ -22,7 +24,8 @@ for (const nome of readdirSync(pasta).filter((n) => n.endsWith('.md')).sort()) {
   const despachado = existsSync(path.join(raiz, '_despacho', id));
   const r = atualizarBase({ repo, arquivo, para, despachado, aplicar });
   cont[r.acao] = (cont[r.acao] ?? 0) + 1;
-  console.log([r.acao, id, ...(r.acao === 'mantida' ? r.tocados : [])].join(' '));
+  console.log(colorirSaida([r.acao, id, ...(r.acao === 'mantida' ? r.tocados : [])].join(' '), saida.cor));
 }
 const total = Object.values(cont).reduce((a, b) => a + b, 0);
+if (saida.humano) console.log();
 console.log(`${total} contratos: ${Object.entries(cont).map(([k, v]) => `${v} ${k}`).join(', ') || 'nenhum'}`);

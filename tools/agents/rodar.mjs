@@ -4,12 +4,20 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { lerContrato, ContratoErro } from './lib/contrato.mjs';
+import { modo, pintar, colorirSaida } from './lib/cor.mjs';
 import { RodarErro, parseId, caminhosPadrao, lerCommitVigente, caminhoGate, resumoAntes, resumoFinal, motivoDe, LEIA_ME, ARQUIVOS_GUARDADOS, caminhosRegistro, lerPct, pastaLivre } from './lib/rodar.mjs';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 // toda saida e ASCII: o PowerShell do Rick mostra acento mal
 const ascii = (s) => s.replace(/[^\x00-\x7F]/g, '?');
-const imprime = (s) => console.log(ascii(s));
+const modoOut = () => modo({ isTTY: process.stdout.isTTY, env: process.env });
+const modoErr = () => modo({ isTTY: process.stderr.isTTY, env: process.env });
+// branco: linha em branco antes (so no modo humano)
+const imprime = (s, branco = false) => {
+  const m = modoOut();
+  if (branco && m.humano) console.log();
+  console.log(colorirSaida(ascii(s), m.cor));
+};
 
 const COM_VALOR = ['--raiz', '--docs', '--schemas', '--gate-vigente', '--harness-falso', '--gate-falso', '--pct', '--csv', '--registros'];
 const SEM_VALOR = ['--sim', '--dry-run', '--so-estatico', '--sem-registro'];
@@ -72,7 +80,7 @@ const lerTextoOpcional = (arq) => {
   }
 };
 
-const aviso = (s) => console.error(ascii(`AVISO ${s}`));
+const aviso = (s) => console.error(colorirSaida(ascii(`AVISO ${s}`), modoErr().cor));
 
 // trace real (ou RODAR_TRACE_TESTE nos testes); falha vira aviso e nunca muda o codigo de saida
 const trace = (args, falha) => {
@@ -151,7 +159,7 @@ const principal = async (argv) => {
     if (!existsSync(gate)) throw new RodarErro('GATE_AUSENTE', `gate nao encontrado: ${gate}`);
   }
 
-  imprime(resumoAntes(cab, { gateCommit }));
+  imprime(resumoAntes(cab, { gateCommit }), true);
   if (!o.sim && !o['dry-run'] && !(await pedeEnter())) throw new RodarErro('CANCELADO', 'nada foi despachado');
 
   const { codigo, stderr } = await despachar([
@@ -165,7 +173,7 @@ const principal = async (argv) => {
     const achado = (nome) => (existsSync(path.join(dir, nome)) ? path.join(dir, nome) : null);
     // codigo 2 pode ser limite de concorrencia: o motivo vem do stderr do dispatch ou do gate
     const motivo = codigo === 2 ? motivoDe(stderr, lerTextoOpcional(path.join(dir, 'gate-stderr.txt'))) : null;
-    imprime(resumoFinal(lerOpcional(path.join(dir, 'meta.json')), lerOpcional(path.join(dir, 'gate.json')), codigo, { relatorio: achado('relatorio.json'), meta: achado('meta.json'), motivo, id }));
+    imprime(resumoFinal(lerOpcional(path.join(dir, 'meta.json')), lerOpcional(path.join(dir, 'gate.json')), codigo, { relatorio: achado('relatorio.json'), meta: achado('meta.json'), motivo, id }), true);
     if (!o['sem-registro'] && codigo !== 2) await registrar(o, { id, contrato, raiz, docs });
   }
   leitor?.close();
@@ -176,11 +184,11 @@ principal(process.argv.slice(2)).then(
   (c) => { process.exitCode = c; },
   (e) => {
     if (!(e instanceof RodarErro)) {
-      console.error(ascii(`FALHA ERRO_INESPERADO ${e.stack ?? e}`));
+      console.error(colorirSaida(ascii(`FALHA ERRO_INESPERADO ${e.stack ?? e}`), modoErr().cor));
       process.exitCode = 2;
       return;
     }
-    console.error(ascii(`${e.codigo} ${e.message}`));
+    console.error(`${pintar('erro+forte', ascii(e.codigo), modoErr().cor)}${ascii(` ${e.message}`)}`);
     process.exitCode = e.codigo === 'CANCELADO' ? 1 : 2;
   },
 );
