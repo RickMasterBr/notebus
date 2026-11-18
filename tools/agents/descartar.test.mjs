@@ -260,3 +260,17 @@ test('F5 --forcar nao remove protegida nem em uso, com a mesma mensagem', () => 
   assert.ok(existsSync(e.p('notebus-infra')) && existsSync(e.p('uso')) && !existsSync(salvos(e)));
   e.limpar();
 });
+
+test('cor (infra-19): NOTEBUS_COR=1 pinta o codigo da falha e abre linha em branco; NOTEBUS_COR=0 fica como sempre', () => {
+  const e = ambiente();
+  const sai = (cor) => spawnSync('node', [DESCARTAR, '--raiz', e.raiz, '--repo', e.repo, '--aplicar', 'nao-existe', '--sim'], { encoding: 'utf8', env: { ...process.env, NOTEBUS_COR: cor, NO_COLOR: '', TERM: 'xterm' } }).stdout;
+  const com = sai('1');
+  const sem = sai('0');
+  const limpo = (t) => t.replace(/\x1b\[[0-9;]*m/g, '');
+  assert.ok(com.includes('\x1b[31mPISTA_INEXISTENTE\x1b[0m'));
+  assert.ok(!sem.includes('\x1b['));
+  assert.match(sem, /^PISTA_INEXISTENTE nao-existe /);
+  assert.deepEqual(limpo(com).split('\n').filter(Boolean), sem.split('\n').filter(Boolean));
+  assert.ok(limpo(com).startsWith('\n') && !sem.startsWith('\n'));
+  e.limpar();
+});

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { classificar, controleDoDispatch, formatarLista, nomeLivre, ordemDeRemocao, sujeira } from './lib/descarte.mjs';
 import { removerJuncao } from './lib/juncao.mjs';
 import { pergunta } from './lib/pergunta.mjs';
+import { modo, pintar, colorirSaida } from './lib/cor.mjs';
 
 class Falha extends Error {
   constructor(codigo, texto, saida) {
@@ -38,7 +39,17 @@ const lerArgs = (argv) => {
 
 // saida so ASCII: nome de arquivo ou assunto de commit pode ter acento
 const ascii = (s) => String(s).replace(/[^\x20-\x7e\n]/g, '?');
-const dizer = (s) => console.log(ascii(s));
+const modoOut = () => modo({ isTTY: process.stdout.isTTY, env: process.env });
+let primeira = true;
+// codigoErro: pinta a primeira palavra com `erro`, depois do ascii (que apagaria o ESC)
+const dizer = (s, codigoErro = false) => {
+  const m = modoOut();
+  if (primeira && m.humano) console.log();
+  primeira = false;
+  const t = ascii(s);
+  const i = t.indexOf(' ');
+  console.log(codigoErro && i > 0 ? pintar('erro', t.slice(0, i), m.cor) + t.slice(i) : t);
+};
 
 // fsmonitor off: o config da pista nao pode fazer o git rodar programa
 const rodarGit = (cwd, args) => spawnSync('git', ['-c', 'core.fsmonitor=false', '-c', 'core.quotepath=off', '-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -242,18 +253,19 @@ const principal = (argv) => {
     dizer(`pista ${nome} removida (branch ${p.branch ?? 'solta'} mantida)`);
     if (o['apagar-branch'] && p.branch) apagarBranch(repo, p, falhas);
   }
-  for (const [codigo, pista, motivo] of falhas) dizer(`${codigo} ${pista} ${motivo}`);
+  for (const [codigo, pista, motivo] of falhas) dizer(`${codigo} ${pista} ${motivo}`, true);
   return falhas.length ? 1 : 0;
 };
 
 try {
   process.exitCode = principal(process.argv.slice(2));
 } catch (e) {
+  const { cor } = modo({ isTTY: process.stderr.isTTY, env: process.env });
   if (e instanceof Falha) {
-    console.error(ascii(`FALHA ${e.codigo} ${e.message}`));
+    console.error(colorirSaida(ascii(`FALHA ${e.codigo} ${e.message}`), cor));
     process.exitCode = e.saida;
   } else {
-    console.error(ascii(`FALHA ERRO_INESPERADO ${e.stack ?? e}`));
+    console.error(colorirSaida(ascii(`FALHA ERRO_INESPERADO ${e.stack ?? e}`), cor));
     process.exitCode = 2;
   }
 }

@@ -42,3 +42,24 @@ test('lista sem escrever; --aplicar troca so o seguro; despachado intacto', () =
     assert.equal(ler('dsp'), antes.dsp);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('cor (infra-19): NOTEBUS_COR=1 pinta as acoes e abre linha em branco antes das contagens; NOTEBUS_COR=0 fica como sempre', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'atualizar-base-cor-'));
+  try {
+    const pasta = path.join(dir, 'docs', 'v1', 'contratos');
+    mkdirSync(pasta, { recursive: true }); mkdirSync(path.join(dir, '_despacho', 'dsp'), { recursive: true });
+    writeFileSync(path.join(pasta, 'dsp.md'), contrato('dsp', 'abc1234', 'c.ts'));
+    const repo = path.join(dir, 'repo');
+    mkdirSync(repo);
+    git(dir, 'init', '-q', '-b', 'main', repo);
+    git(repo, 'config', 'user.email', 't@t'); git(repo, 'config', 'user.name', 't');
+    writeFileSync(path.join(repo, 'c.ts'), 'c'); git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'base');
+    const sai = (cor) => execFileSync(process.execPath, [cli, '--raiz', dir, '--docs', path.join(dir, 'docs'), '--repo', repo], { encoding: 'utf8', env: { ...process.env, NOTEBUS_COR: cor, NO_COLOR: '', TERM: 'xterm' } });
+    const com = sai('1');
+    const sem = sai('0');
+    assert.ok(com.includes('\x1b['));
+    assert.ok(!sem.includes('\x1b['));
+    assert.equal(sem, 'ignorada dsp\n1 contratos: 1 ignorada\n');
+    assert.equal(com.replace(/\x1b\[[0-9;]*m/g, ''), 'ignorada dsp\n\n1 contratos: 1 ignorada\n');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

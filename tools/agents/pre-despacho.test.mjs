@@ -144,3 +144,18 @@ test('uso errado sai com 2 e uma linha FALHA <codigo> <texto>', () => {
   }
   rmSync(amb.tmp, { recursive: true, force: true });
 });
+
+test('cor (infra-19): NOTEBUS_COR=1 pinta e abre linhas em branco; NOTEBUS_COR=0 fica como sempre; o texto e o mesmo', () => {
+  const amb = ambiente();
+  const sai = (cor) => spawnSync(process.execPath, [PROGRAMA, 'tarefa-x', '--raiz', amb.raiz, '--docs', amb.docs, '--repo', amb.repo, '--schemas', SCHEMAS], { encoding: 'utf8', timeout: 180000, env: { ...process.env, NOTEBUS_COR: cor, NO_COLOR: '', TERM: 'xterm' } }).stdout;
+  const com = sai('1');
+  const sem = sai('0');
+  const limpo = (t) => t.replace(/\x1b\[[0-9;]*m/g, '');
+  assert.ok(com.includes('\x1b['), 'com NOTEBUS_COR=1 ha escapes');
+  assert.ok(com.includes('\x1b[32mOK\x1b[0m'), 'as linhas das conferencias tambem sao pintadas');
+  assert.ok(!sem.includes('\x1b['), 'com NOTEBUS_COR=0 nao ha escapes');
+  assert.deepEqual(limpo(com).split('\n').filter(Boolean), sem.split('\n').filter(Boolean));
+  assert.match(limpo(com), /\n\nPRONTO\n$/);
+  assert.ok(!sem.includes('\n\n'), 'sem linhas em branco com NOTEBUS_COR=0');
+  rmSync(amb.tmp, { recursive: true, force: true });
+});
