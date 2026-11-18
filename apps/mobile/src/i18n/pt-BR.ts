@@ -1035,6 +1035,9 @@ export const ptBR = {
   "board_over.toast.alighted": "Descida em {{stop_name}} anotada", // provisório
   "board_over.notif.title": "Você ainda está numa viagem", // provisório
   "board_over.notif.body": "Toque para escolher o que fazer com a viagem da {{line}}", // provisório
+  // V1-E2 (contrato v1-e2-06a-paragens-no-mapa, ideia 253, D-420)
+  "stop.twin": "Do outro lado: {{direction}}", // provisório
+  "stop.twin.a11y": "Abrir a paragem do outro lado, {{direction}}", // provisório
 } as const;
 
 

@@ -23,6 +23,7 @@
  */
 import { BottomSheetScrollView, useBottomSheet } from "@gorhom/bottom-sheet";
 import type { DayTypeCode } from "@notebus/domain";
+import { eq } from "drizzle-orm";
 import * as Haptics from "expo-haptics";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View, findNodeHandle, useWindowDimensions } from "react-native";
@@ -30,6 +31,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRegistro } from "../data/RegistroProvider";
 import { useSchedule } from "../data/ScheduleProvider";
 import { useStopIndex } from "../data/StopIndexProvider";
+import { useStopLocations } from "../data/StopLocationsProvider";
+import { twinOf } from "../data/mapTap";
+import { selectLive } from "../db/query";
+import { pattern } from "../db/schema";
+import { getSharedDb } from "../db/sharedDb";
 import { type StopCard, buildStopCard, declaredPassageKeys, passageKeyOf } from "../data/stopCard";
 import { aliasesLine, stopNameFor } from "../data/stopHeader";
 import { type DayLine, type PassageRow, type StopDay, buildStopDay } from "../data/stopDay";
@@ -38,7 +44,7 @@ import { useNowTick } from "../data/useNowTick";
 import { t } from "../i18n";
 import { minTouch, radius, space, type, useTheme } from "../theme";
 import { Chip } from "../ui/Chip";
-import { InfoGlyph } from "../ui/Glyphs";
+import { ChevronRightGlyph, InfoGlyph } from "../ui/Glyphs";
 import { LineBadge } from "../ui/LineBadge";
 import { PassageRowView } from "../ui/PassageRowView";
 import { Skeleton } from "../ui/Skeleton";
@@ -94,8 +100,48 @@ export function StopSheet({ id, stopId, name }: { id: number; stopId: string; na
   const instant = useNowTick();
   // O nome vem do índice da busca (recarregado a cada edição do ponto); `name` da pilha é só reserva (E-08 bloco 5, item 1).
   const stopIndex = useStopIndex();
+  const stopLocations = useStopLocations();
   const stopName = stopNameFor(stopIndex, stopId, name);
   const aliases = aliasesLine(stopIndex, stopId);
+
+  const twin = useMemo(() => {
+    if (stopLocations.status !== "ready" || stopIndex.status !== "ready") return null;
+    const nameById = new Map<string, string>();
+    for (const s of stopIndex.stops) nameById.set(s.id, s.name);
+    const candidates = stopLocations.stops.map((loc) => ({
+      id: loc.id,
+      name: nameById.get(loc.id) ?? "",
+      lat: loc.lat,
+      lon: loc.lon,
+    }));
+    const current = candidates.find((c) => c.id === stopId);
+    if (!current) return null;
+    return twinOf(current, candidates);
+  }, [stopLocations.status, stopLocations.stops, stopIndex, stopId]);
+
+  const [twinPatternLabel, setTwinPatternLabel] = useState<string | null>(null);
+  useEffect(() => {
+    setTwinPatternLabel(null);
+    if (!twin) return;
+    const db = getSharedDb();
+    if (!db || schedule.status !== "ready") return;
+    const firstPatternId =
+      schedule.data.patterns.find((p) => p.stops.some((s) => s.stopId === twin.id))?.id ?? null;
+    if (!firstPatternId) return;
+    let alive = true;
+    void selectLive(db, pattern, eq(pattern.id, firstPatternId))
+      .then((rows) => {
+        if (alive) setTwinPatternLabel(rows[0]?.label ?? null);
+      })
+      .catch(() => {
+        if (alive) setTwinPatternLabel(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [twin, schedule]);
+
+  const twinDirection = twinPatternLabel || (twin?.name ?? "");
 
   const [detent, setDetent] = useState<Detent>(START_INDEX);
   const [handleHeight, setHandleHeight] = useState(0);
@@ -201,6 +247,19 @@ export function StopSheet({ id, stopId, name }: { id: number; stopId: string; na
             {aliases !== null ? <Text style={[type.caption, { color: colors.textSecondary }]}>{aliases}</Text> : null}
           </>
         )}
+        {twin ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("stop.twin.a11y", { direction: twinDirection })}
+            onPress={() => dispatch({ type: "replace", sheet: { kind: "stop", stopId: twin.id, name: twin.name } })}
+            style={({ pressed }) => [styles.twinRow, { borderColor: colors.divider }, pressedStyle(pressed)]}
+          >
+            <Text style={[type.caption, { color: colors.accent, flexShrink: 1 }]} numberOfLines={1}>
+              {t("stop.twin", { direction: twinDirection })}
+            </Text>
+            <ChevronRightGlyph color={colors.accent} />
+          </Pressable>
+        ) : null}
       </View>
 
       {/* No detent pequeno esta parte fica abaixo da borda da tela: fora da leitura do VoiceOver até a folha subir. */}
@@ -386,6 +445,7 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
   empty: { gap: 2, paddingVertical: space.xs },
   declareButton: { minHeight: minTouch, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  twinRow: { minHeight: minTouch, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm, paddingVertical: space.xs, borderBottomWidth: StyleSheet.hairlineWidth },
   seal: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 2, marginBottom: space.sm },
   num: { fontVariant: ["tabular-nums"] },
 });
