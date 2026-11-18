@@ -22,21 +22,22 @@ const networkSheet = squash(read("sheets/NetworkSheet.tsx"));
 const lineEditSheet = squash(read("sheets/LineEditSheet.tsx"));
 
 describe("E-08 bloco 11 Item 4: guardas de ligação da Nova linha", () => {
-  it("SheetHost.tsx: entry.lineId === NEW_LINE_ID escolhe LineEditSheet e LineDetailSheet no outro ramo", () => {
+  it("SheetHost.tsx: lineNew desenha o LineEditSheet", () => {
     expect(sheetHost).toContain(
-      'if (entry.kind === "lineDetail" && entry.lineId === NEW_LINE_ID) { return <LineEditSheet id={entry.id} />; }',
+      'case "lineNew": return <LineEditSheet id={entry.id} initialStop={entry.initialStop} />;',
     );
+    expect(sheetHost).not.toContain("NEW_LINE_ID");
     expect(sheetHost).toContain(
       'case "lineDetail": return <LineDetailSheet id={entry.id} lineId={entry.lineId} />;',
     );
   });
 
-  it("NetworkSheet.tsx: item newLine tem onPress ligado ao handler que empurra lineDetail com NEW_LINE_ID", () => {
+  it("NetworkSheet.tsx: item newLine tem onPress ligado ao handler que empurra lineNew", () => {
     expect(networkSheet).toContain(
       'if (item.type === "newLine") { return ( <Pressable accessibilityRole="button" accessibilityLabel={t("net.line.new")} onPress={handleNewLinePress}',
     );
     expect(networkSheet).toContain(
-      'const handleNewLinePress = useCallback(() => { dispatch({ type: "push", sheet: { kind: "lineDetail", lineId: NEW_LINE_ID } }); }, [dispatch]);',
+      'const handleNewLinePress = useCallback(() => { dispatch({ type: "push", sheet: { kind: "lineNew" } }); }, [dispatch]);',
     );
   });
 

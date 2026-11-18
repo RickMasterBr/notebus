@@ -12,9 +12,11 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePlaces } from "../data/PlacesProvider";
 import { useRecentStops } from "../data/RecentStopsProvider";
+import { useSchedule } from "../data/ScheduleProvider";
 import { useToast } from "../data/ToastProvider";
 import { useStopIndex } from "../data/StopIndexProvider";
 import { NEW_STOP_ID } from "../data/stopEdit";
+import { browseLines } from "../data/browseLines";
 import { searchEmpty } from "../data/emptyStates";
 import { openGotoOrNewOption } from "../data/gotoNavigation";
 import { matchedAlias } from "../data/matchedAlias";
@@ -28,6 +30,7 @@ import { getSharedDb } from "../db/sharedDb";
 import { t } from "../i18n";
 import { minTouch, opacity, space, type, useTheme } from "../theme";
 import { EmptyState } from "../ui/EmptyState";
+import { Chip } from "../ui/Chip";
 import { CrossGlyph, PlaceIconGlyph, SearchGlyph } from "../ui/Glyphs";
 import { LineBadge } from "../ui/LineBadge";
 import { ListRow } from "../ui/ListRow";
@@ -54,6 +57,7 @@ export function SearchSheet({ id, pick = false }: { id: number; pick?: boolean }
   const index = useStopIndex();
   const recent = useRecentStops();
   const places = usePlaces();
+  const schedule = useSchedule();
   const keyboard = useKeyboardHeight();
   const layout = useReorderTransition();
   const input = useRef<React.ComponentRef<typeof BottomSheetTextInput>>(null);
@@ -103,6 +107,16 @@ export function SearchSheet({ id, pick = false }: { id: number; pick?: boolean }
     shortcutCount: places.shortcuts.length,
   });
   const lineResults = useMemo(() => searchLines(lines, term), [lines, term]);
+  const browseItems = useMemo(() => {
+    if (schedule.status !== "ready") return [];
+    if (lines.length === 0) return browseLines(schedule.data.lineInfo);
+    const namesById = new Map(lines.map((l) => [l.id, l.name]));
+    const withNames = new Map<string, { code: string; name?: string; color: string }>();
+    for (const [lineId, info] of schedule.data.lineInfo) {
+      withNames.set(lineId, { code: info.code, name: namesById.get(lineId), color: info.color });
+    }
+    return browseLines(withNames);
+  }, [schedule, lines]);
   const view = searchView({
     term,
     recentCount: recents.length,
@@ -279,7 +293,8 @@ export function SearchSheet({ id, pick = false }: { id: number; pick?: boolean }
   }
 
 
-  const isCentered = (empty !== null || panel === "prompt") && !loading;
+  const showBrowseLines = !typed && !pick && !loading && !skeleton && browseItems.length > 0;
+  const isCentered = (empty !== null || panel === "prompt") && !loading && !showBrowseLines;
 
   return (
     <StackedSheet id={id} tall>
@@ -353,6 +368,30 @@ export function SearchSheet({ id, pick = false }: { id: number; pick?: boolean }
             </View>
           ) : null}
           {saved.show ? <View style={isCentered ? styles.centered : null}>{body}</View> : body}
+          {showBrowseLines ? (
+            <View>
+              <Text accessibilityRole="header" style={[type.label, styles.group, { color: colors.textSecondary }]}>
+                {t("search.group.by_line")}
+              </Text>
+              <View style={styles.browseChips}>
+                {browseItems.map((line) => (
+                  <Chip
+                    key={line.lineId}
+                    tone="ring"
+                    selected={false}
+                    accessibilityLabel={
+                      line.name
+                        ? t("search.result.line.a11y", { code: line.code, name: line.name })
+                        : t("common.line.a11y", { line: line.code })
+                    }
+                    onPress={() => dispatch({ type: "push", sheet: { kind: "lineDetail", lineId: line.lineId } })}
+                  >
+                    <LineBadge code={line.code} color={line.color} />
+                  </Chip>
+                ))}
+              </View>
+            </View>
+          ) : null}
         </BottomSheetScrollView>
       </View>
     </StackedSheet>
@@ -378,4 +417,5 @@ const styles = StyleSheet.create({
   shortcutItem: { width: 68, alignItems: "center", gap: 6 },
   shortcutCircle: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center" },
   prompt: { textAlign: "center", paddingHorizontal: space.lg },
+  browseChips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, alignItems: "center", paddingHorizontal: space.md, paddingBottom: space.sm },
 });

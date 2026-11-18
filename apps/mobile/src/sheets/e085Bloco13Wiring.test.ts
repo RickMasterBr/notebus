@@ -28,8 +28,9 @@ const homeGuideCard = squash(read("sheets/HomeGuideCard.tsx"));
 describe("e085Bloco13Wiring (Item 1)", () => {
   it("o desvio do SheetHost passa entry.initialStop para LineEditSheet", () => {
     expect(sheetHost).toContain(
-      'if (entry.kind === "lineDetail" && entry.lineId === NEW_LINE_ID && entry.initialStop) { return <LineEditSheet id={entry.id} initialStop={entry.initialStop} />;'
+      'case "lineNew": return <LineEditSheet id={entry.id} initialStop={entry.initialStop} />;'
     );
+    expect(sheetHost).not.toContain("NEW_LINE_ID");
   });
 
   it("o LineEditSheet usa initialLineFormState( com o argumento initialStop", () => {
@@ -43,9 +44,9 @@ describe("e085Bloco13Wiring (Item 3)", () => {
     expect(homeSheet).toContain("readHomeGuideFacts(");
   });
 
-  it("a ação line empilha lineDetail com NEW_LINE_ID e initialStop", () => {
+  it("a ação line empilha lineNew e initialStop", () => {
     expect(homeSheet).toContain(
-      'sheet: { kind: "lineDetail", lineId: NEW_LINE_ID, ...(guideFacts?.lastStop ? { initialStop: guideFacts.lastStop } : {}), }'
+      'sheet: { kind: "lineNew", ...(guideFacts?.lastStop ? { initialStop: guideFacts.lastStop } : {}) }'
     );
   });
 

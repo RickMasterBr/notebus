@@ -50,7 +50,6 @@ import { nextPhraseHeight, phraseMounted, phraseVisible } from "../data/homePhra
 import { homeSmallDetent, nextSnapSmall } from "../data/homeSmallDetent";
 import { initialDetent } from "../data/homeStart";
 import { useHomePhrase } from "../data/useHomePhrase";
-import { NEW_LINE_ID } from "../data/lineForm";
 import { dismissHomeGuide, isHomeGuideDismissed, readHomeGuideFacts, type HomeGuideFactsResult } from "../db/homeGuide";
 import { getSharedDb } from "../db/sharedDb";
 import { t } from "../i18n";
@@ -570,11 +569,7 @@ export function HomeSheet() {
                       if (guideCard.kind === "line") {
                         dispatch({
                           type: "push",
-                          sheet: {
-                            kind: "lineDetail",
-                            lineId: NEW_LINE_ID,
-                            ...(guideFacts?.lastStop ? { initialStop: guideFacts.lastStop } : {}),
-                          },
+                          sheet: { kind: "lineNew", ...(guideFacts?.lastStop ? { initialStop: guideFacts.lastStop } : {}) },
                         });
                       } else if (guideCard.kind === "register") {
                         if (guideFacts?.lastLineFirstStop) {

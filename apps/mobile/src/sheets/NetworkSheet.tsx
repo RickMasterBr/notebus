@@ -16,7 +16,6 @@ import { useReloadStopIndex } from "../data/StopIndexProvider";
 import { useToast } from "../data/ToastProvider";
 import { officialTag, stopSecondary } from "../data/networkView";
 import { networkEmpty } from "../data/emptyStates";
-import { NEW_LINE_ID } from "../data/lineForm";
 import { lineDeleteRefusalText } from "../data/lineManage";
 import { NEW_STOP_ID } from "../data/stopEdit";
 import { deleteRefusalText, isDeleteAction } from "../data/stopManage";
@@ -215,7 +214,7 @@ export function NetworkSheet({ id }: { id: number }) {
   );
 
   const handleNewLinePress = useCallback(() => {
-    dispatch({ type: "push", sheet: { kind: "lineDetail", lineId: NEW_LINE_ID } });
+    dispatch({ type: "push", sheet: { kind: "lineNew" } });
   }, [dispatch]);
 
   const handleNewStopPress = useCallback(() => {
