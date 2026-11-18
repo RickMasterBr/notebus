@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), 'atualizar-base.mjs');
 const git = (repo, ...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim();
-const contrato = (id, base, arq) => `# ${id}\n\n\`\`\`json contrato\n${JSON.stringify({ id, base: { branch: 'main', commit: base }, arquivos_permitidos: [arq] })}\n\`\`\`\nbase \`${base}\`\n`;
+// nota de abertura e §4 declaram a base (trocados); a linha solta no fim e historia (nao troca)
+const contrato = (id, base, arq) => `# ${id}\n\n> base \`${base}\`\n\n\`\`\`json contrato\n${JSON.stringify({ id, base: { branch: 'main', commit: base }, arquivos_permitidos: [arq] })}\n\`\`\`\n\n## 3. Contexto\nhistoria na base \`${base}\`\n\n## 4. Base\n\`main\`, commit \`${base}\`.\n`;
 
 test('lista sem escrever; --aplicar troca so o seguro; despachado intacto', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'atualizar-base-'));
@@ -37,7 +38,9 @@ test('lista sem escrever; --aplicar troca so o seguro; despachado intacto', () =
     for (const id of Object.keys(arqs)) assert.equal(ler(id), antes[id], 'dry-run nao escreve');
 
     rodar('--aplicar');
-    assert.equal(ler('seguro'), antes.seguro.split(base).join(novo));
+    const esperado = antes.seguro.split('\n').map((l) => (/^(> base|\{|`main`)/.test(l) ? l.split(base).join(novo) : l)).join('\n');
+    assert.equal(ler('seguro'), esperado);
+    assert.ok(ler('seguro').includes(`historia na base \`${base}\``), 'prosa historica fica');
     assert.equal(ler('travado'), antes.travado);
     assert.equal(ler('dsp'), antes.dsp);
   } finally { rmSync(dir, { recursive: true, force: true }); }
