@@ -52,7 +52,7 @@ describe("E-09 Bloco 38 · seletores Maestro e resiliência do workflow e2e.yml"
       "M-1 (T-92) Registrar L1 na Arrabalde",
       "M-2 (T-93) Atalho Facul",
       "M-3 (T-94) Está indo ou voltando?",
-      "Dynamic Type (T-95) em 5 tamanhos",
+      "Dynamic Type (T-95) em 6 tamanhos",
     ];
 
     for (const name of flowStepNames) {

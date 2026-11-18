@@ -46,7 +46,7 @@ describe("E-09 bloco 26: e2e.yml", () => {
   it("cada tamanho passado a content_size é um nome válido do simctl", () => {
     const list = /SIZES=\(([^)]*)\)/.exec(code)?.[1] ?? "";
     const sizes = [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-    expect(sizes.length).toBe(5);
+    expect(sizes.length).toBe(6);
     for (const size of sizes) expect(SIMCTL_CONTENT_SIZES, size).toContain(size);
     expect(code).toMatch(/content_size "\$size"/);
   });
