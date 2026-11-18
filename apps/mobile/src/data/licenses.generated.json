@@ -672,6 +672,31 @@
       "license": "MIT"
     },
     {
+      "name": "@react-navigation/core",
+      "version": "7.24.0",
+      "license": "MIT"
+    },
+    {
+      "name": "@react-navigation/elements",
+      "version": "2.9.45",
+      "license": "MIT"
+    },
+    {
+      "name": "@react-navigation/native",
+      "version": "7.5.1",
+      "license": "MIT"
+    },
+    {
+      "name": "@react-navigation/native-stack",
+      "version": "7.21.0",
+      "license": "MIT"
+    },
+    {
+      "name": "@react-navigation/routers",
+      "version": "7.6.5",
+      "license": "MIT"
+    },
+    {
       "name": "@sinclair/typebox",
       "version": "0.27.12",
       "license": "MIT"
@@ -1057,6 +1082,11 @@
       "license": "MIT"
     },
     {
+      "name": "color",
+      "version": "4.2.3",
+      "license": "MIT"
+    },
+    {
       "name": "color-convert",
       "version": "1.9.3",
       "license": "MIT"
@@ -1084,6 +1114,11 @@
     {
       "name": "color-name",
       "version": "1.1.4",
+      "license": "MIT"
+    },
+    {
+      "name": "color-string",
+      "version": "1.9.1",
       "license": "MIT"
     },
     {
@@ -1412,6 +1447,11 @@
       "license": "Apache-2.0"
     },
     {
+      "name": "fast-deep-equal",
+      "version": "3.1.3",
+      "license": "MIT"
+    },
+    {
       "name": "fb-dotslash",
       "version": "0.5.8",
       "license": "(MIT OR Apache-2.0)"
@@ -1614,6 +1654,11 @@
     {
       "name": "invariant",
       "version": "2.2.4",
+      "license": "MIT"
+    },
+    {
+      "name": "is-arrayish",
+      "version": "0.3.4",
       "license": "MIT"
     },
     {
@@ -2217,6 +2262,11 @@
       "license": "MIT"
     },
     {
+      "name": "react-freeze",
+      "version": "1.0.4",
+      "license": "MIT"
+    },
+    {
       "name": "react-is",
       "version": "16.13.1",
       "license": "MIT"
@@ -2224,6 +2274,11 @@
     {
       "name": "react-is",
       "version": "18.3.1",
+      "license": "MIT"
+    },
+    {
+      "name": "react-is",
+      "version": "19.3.1",
       "license": "MIT"
     },
     {
@@ -2249,6 +2304,11 @@
     {
       "name": "react-native-safe-area-context",
       "version": "5.7.0",
+      "license": "MIT"
+    },
+    {
+      "name": "react-native-screens",
+      "version": "4.26.2",
       "license": "MIT"
     },
     {
@@ -2392,6 +2452,11 @@
       "license": "ISC"
     },
     {
+      "name": "sf-symbols-typescript",
+      "version": "2.2.0",
+      "license": "MIT"
+    },
+    {
       "name": "shebang-command",
       "version": "2.0.0",
       "license": "MIT"
@@ -2414,6 +2479,11 @@
     {
       "name": "simple-plist",
       "version": "1.3.1",
+      "license": "MIT"
+    },
+    {
+      "name": "simple-swizzle",
+      "version": "0.2.4",
       "license": "MIT"
     },
     {
@@ -2454,6 +2524,11 @@
     {
       "name": "stacktrace-parser",
       "version": "0.1.11",
+      "license": "MIT"
+    },
+    {
+      "name": "standard-navigation",
+      "version": "0.0.8",
       "license": "MIT"
     },
     {
@@ -2637,6 +2712,16 @@
       "license": "MIT"
     },
     {
+      "name": "use-latest-callback",
+      "version": "0.2.6",
+      "license": "MIT"
+    },
+    {
+      "name": "use-sync-external-store",
+      "version": "1.7.0",
+      "license": "MIT"
+    },
+    {
       "name": "utils-merge",
       "version": "1.0.1",
       "license": "MIT"
@@ -2665,6 +2750,11 @@
       "name": "walker",
       "version": "1.0.8",
       "license": "Apache-2.0"
+    },
+    {
+      "name": "warn-once",
+      "version": "0.1.1",
+      "license": "MIT"
     },
     {
       "name": "wcwidth",
