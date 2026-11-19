@@ -56,7 +56,7 @@ describe("E-09 Bloco 28 guardas de ligação (e09Bloco28Wiring)", () => {
       "sheets/RecordsSheet.tsx": 13,
       "sheets/SheetHandle.tsx": 1,
       "sheets/AlightPickerSheet.tsx": 2,
-      "sheets/LineDetailSheet.tsx": 2,
+      "sheets/LineDetailSheet.tsx": 1,
       "sheets/NetworkSheet.tsx": 10,
       "sheets/PlacesSheet.tsx": 3,
       "sheets/RecordSheet.tsx": 11,
