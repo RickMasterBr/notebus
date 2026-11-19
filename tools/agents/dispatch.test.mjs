@@ -149,6 +149,36 @@ test('P7 pista que ja existe: codigo 2, nada muda, trava liberada', () => {
   limpa(amb);
 });
 
+test('criterio abreviado no relatorio e restaurado, com original guardado e aviso; texto livre fica', () => {
+  const amb = ambiente();
+  const r = rodar(amb, contratoMd(amb), [], { env: { ...process.env, RELATORIO: 'relatorio-criterio-curto.json' } });
+  assert.equal(r.code, 0, r.out);
+  const d = despacho(amb);
+  assert.equal(json(path.join(d, 'relatorio.json')).itens[0].criterio, 'C1 um');
+  assert.equal(json(path.join(d, 'relatorio-original-do-worker.json')).itens[0].criterio, 'C1');
+  const meta = json(path.join(d, 'meta.json'));
+  assert.ok(meta.avisos.includes('CRITERIOS_NORMALIZADOS'));
+  assert.deepEqual(meta.criterios_normalizados, [{ indice: 0, original: 'C1' }]);
+  assert.equal(json(path.join(pistaDe(amb), '.agent', 'report.json')).itens[0].criterio, 'C1 um');
+  limpa(amb);
+
+  const livre = path.join(FIX, 'relatorio-criterio-livre-temp.json');
+  const base = json(path.join(FIX, 'relatorio-valido.json'));
+  writeFileSync(livre, JSON.stringify({ ...base, itens: [{ ...base.itens[0], criterio: 'fiz a coisa' }] }));
+  const amb2 = ambiente();
+  try {
+    const r2 = rodar(amb2, contratoMd(amb2), [], { env: { ...process.env, RELATORIO: 'relatorio-criterio-livre-temp.json' } });
+    assert.equal(r2.code, 0, r2.out);
+    const d2 = despacho(amb2);
+    assert.equal(json(path.join(d2, 'relatorio.json')).itens[0].criterio, 'fiz a coisa');
+    assert.ok(!existsSync(path.join(d2, 'relatorio-original-do-worker.json')));
+    assert.deepEqual(json(path.join(d2, 'meta.json')).avisos, []);
+  } finally {
+    rmSync(livre, { force: true });
+    limpa(amb2);
+  }
+});
+
 test('P8 harness estilo agy: relatorio validado, arquivos do despacho e aviso de tarefa', () => {
   const amb = ambiente();
   const r = rodar(amb, contratoMd(amb));
