@@ -14,8 +14,7 @@ describe("SettingsSheet: quadro de rolagem e estrutura TL-12", () => {
     const src = read();
     expect(src).toMatch(/snapPoints:\s*\["82%"\]/);
     expect(src).toMatch(/<BottomSheetScrollView/);
-    expect(src).toMatch(/detentMetrics\(/);
-    expect(src).toMatch(/containerHeightOf\(/);
+    expect(src).toMatch(/useScreenScrollAreaHeight\(/);
   });
 
   it("apresenta as seções na ordem do plano §3", () => {

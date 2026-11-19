@@ -18,12 +18,10 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import appJson from "../../app.json";
 import { alarmsSwitchDecision } from "../data/alarmsSwitchFlow";
 import { useBackup } from "../data/BackupProvider";
@@ -87,7 +85,7 @@ import { AboutPage } from "./AboutPage";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { activeSheet, type SettingsPageId } from "./stack";
 import { closeAndClearSwipeable, openSingleSwipeable } from "./swipeCoordinator";
 import { useKeyboardHeight } from "./useKeyboardHeight";
@@ -113,8 +111,6 @@ const DETENTS: StackedDetents = { snapPoints: ["82%"], initialIndex: 0, Handle: 
 
 export function SettingsSheet({ id, page = "root" }: { id: number; page?: SettingsPageId | "root" }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const { state, dispatch } = useSheets();
   const prefs = usePreferences();
   const now = useNow();
@@ -295,13 +291,7 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
     }
   })();
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const dayCounts = dayTypeCounts(schedule.status === "ready" ? schedule.data : null);
   const netLine = networkLine(networkInfoData.dataset, networkInfoData.network);
