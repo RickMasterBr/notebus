@@ -18,7 +18,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRegistro } from "../data/RegistroProvider";
@@ -44,7 +43,7 @@ import { pressedStyle } from "../ui/pressed";
 import { hitSlopToMinTouch } from "../ui/touch";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
 const TitleContext = createContext<string>("");
@@ -76,7 +75,6 @@ export function RecordTripScreen({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const { dispatch } = useSheets();
   const registro = useRegistro();
   const schedule = useSchedule();
@@ -110,13 +108,7 @@ export function RecordTripScreen({
       : t("sheet_records.trip.route_unknown", { from: tripModel.fromName })
     : t("sheet_records.title");
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const isNoAlight = useMemo(() => {
     const ids = unansweredNoAlight(registro.observations, registro.rides);

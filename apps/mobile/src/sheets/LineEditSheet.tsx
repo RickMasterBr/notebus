@@ -14,7 +14,7 @@
 import { BottomSheetScrollView, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   type SharedValue,
@@ -65,7 +65,7 @@ import { useSheets, useStopPick } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { footerTotalHeight } from "./footerNote";
 import { placeFooterHeight, placeSheetFrame } from "./placeFrame";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { useKeyboardHeight } from "./useKeyboardHeight";
 import type { DayTypeCode } from "@notebus/domain";
 import { pressedStyle } from "../ui/pressed";
@@ -244,7 +244,6 @@ function StopOrderRow({ row, total, dragFrom, dragTo, onMove, onRemove }: StopOr
 export function LineEditSheet({ id, initialStop }: { id: number; initialStop?: LineFormStop }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const close = useCloseSheet();
   const now = useNow();
   const toast = useToast();
@@ -333,13 +332,7 @@ export function LineEditSheet({ id, initialStop }: { id: number; initialStop?: L
     });
   };
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const footerHeight = placeFooterHeight({
     minTouch,

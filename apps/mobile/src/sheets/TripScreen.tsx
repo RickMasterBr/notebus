@@ -15,7 +15,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRegistro } from "../data/RegistroProvider";
@@ -44,7 +43,7 @@ import { TripStopRow } from "../ui/TripStopRow";
 import { pressedStyle } from "../ui/pressed";
 import { DIAG_SCROLL, recordDiagEvent } from "./diagScroll";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
 const TitleContext = createContext<string>("");
@@ -71,7 +70,6 @@ function stripAccents(str: string): string {
 
 export function TripScreen({ id }: { id: number }) {
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const { colors } = useTheme();
   const { tripCard: card, status, alight, notBoarded, dismiss, rides, observations, records } = useRegistro();
   const unmatched = card !== null && (card.unmatched || card.trip === null);
@@ -278,13 +276,7 @@ export function TripScreen({ id }: { id: number }) {
       ? t("trip.change_alight")
       : t("trip.choose_alight");
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   return (
     <TitleContext.Provider value={title}>

@@ -17,7 +17,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRegistro } from "../data/RegistroProvider";
@@ -52,7 +51,7 @@ import { PickerModal } from "../ui/PickerModal";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { pressedStyle } from "../ui/pressed";
 import { hitSlopToMinTouch } from "../ui/touch";
 
@@ -132,7 +131,6 @@ function RecordSheetLoaded({
   insets: ReturnType<typeof useSafeAreaInsets>;
   colors: ReturnType<typeof useTheme>["colors"];
 }) {
-  const window = useWindowDimensions();
   const [handleHeight, setHandleHeight] = useState(0);
   const [draft, setDraft] = useState(() => initDraft(initialRow));
   const [showPicker, setShowPicker] = useState(false);
@@ -170,13 +168,7 @@ function RecordSheetLoaded({
     };
   }, []);
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const draftRef = useRef(draft);
   draftRef.current = draft;
