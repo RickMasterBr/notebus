@@ -15,9 +15,7 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCalendarEdits } from "../data/CalendarEditsProvider";
 import { useNow } from "../data/NowProvider";
 import {
@@ -32,7 +30,7 @@ import { minTouch, radius, space, type, useTheme } from "../theme";
 import { NbSwitch } from "../ui/NbSwitch";
 import { SheetHandle } from "./SheetHandle";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { pressedStyle } from "../ui/pressed";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
@@ -50,8 +48,6 @@ const DETENTS: StackedDetents = { snapPoints: ["82%"], initialIndex: 0, Handle: 
 
 export function HolidaySheet({ id }: { id: number }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const close = useCloseSheet();
   const calendarEdits = useCalendarEdits();
   const now = useNow();
@@ -65,13 +61,7 @@ export function HolidaySheet({ id }: { id: number }) {
   const [nameError, setNameError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const dateString = toLocalDateString(chosenDate);
   const [isSaving, setIsSaving] = useState(false);

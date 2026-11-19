@@ -16,9 +16,7 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCalendarEdits } from "../data/CalendarEditsProvider";
 import { useNow } from "../data/NowProvider";
 import {
@@ -35,7 +33,7 @@ import { Chip } from "../ui/Chip";
 import { PickerModal } from "../ui/PickerModal";
 import { SheetHandle } from "./SheetHandle";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { pressedStyle } from "../ui/pressed";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
@@ -59,8 +57,6 @@ const DAY_TYPES: { code: DayTypeCode; labelKey: "settings.day.weekday" | "settin
 
 export function OverrideSheet({ id }: { id: number }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const close = useCloseSheet();
   const calendarEdits = useCalendarEdits();
   const now = useNow();
@@ -74,13 +70,7 @@ export function OverrideSheet({ id }: { id: number }) {
   const [dateError, setDateError] = useState<string | null>(null);
   const [genericError, setGenericError] = useState<string | null>(null);
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const dateString = toLocalDateString(chosenDate);
   const [isSaving, setIsSaving] = useState(false);
