@@ -54,7 +54,7 @@ export function TripProgress({ fraction, accessibilityLabel }: TripProgressProps
         style={[
           styles.segment,
           styles.rightSegment,
-          { backgroundColor: colors.fill },
+          { backgroundColor: colors.grab },
         ]}
       />
     </View>
@@ -63,14 +63,14 @@ export function TripProgress({ fraction, accessibilityLabel }: TripProgressProps
 
 const styles = StyleSheet.create({
   container: {
-    height: 6,
+    height: 8,
     width: "100%",
     flexDirection: "row",
     gap: PROGRESS_GAP,
     alignItems: "center",
   },
   segment: {
-    height: 6,
+    height: 8,
     borderRadius: radius.full,
   },
   rightSegment: {
