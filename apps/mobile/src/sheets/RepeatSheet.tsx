@@ -19,9 +19,7 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { lisbonDateText } from "../data/BackupProvider";
 import { shouldAnnounceReplaced } from "../data/alarmReplacedNotice";
 import { useToast } from "../data/ToastProvider";
@@ -46,7 +44,7 @@ import { Chip } from "../ui/Chip";
 import { CheckGlyph } from "../ui/Glyphs";
 import { SheetHandle } from "./SheetHandle";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { pressedStyle } from "../ui/pressed";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
@@ -66,8 +64,6 @@ const WEEKDAY_CHIPS = [1, 2, 3, 4, 5, 6, 0] as const;
 
 export function RepeatSheet({ id, alarmId }: { id: number; alarmId: string }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const close = useCloseSheet();
   const toast = useToast();
   const db = getSharedDb();
@@ -103,13 +99,7 @@ export function RepeatSheet({ id, alarmId }: { id: number; alarmId: string }) {
     void loadAlarm();
   }, [loadAlarm]);
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const saveChanges = useCallback(
     async (weekdays: number[], onceDate: string | null, validTo: string | null) => {

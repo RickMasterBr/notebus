@@ -13,7 +13,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRegistro } from "../data/RegistroProvider";
@@ -29,7 +28,7 @@ import { LineBadge } from "../ui/LineBadge";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { pressedStyle } from "../ui/pressed";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
@@ -49,7 +48,6 @@ const DETENTS: StackedDetents = { snapPoints: ["82%"], initialIndex: 0, Handle: 
 export function VerifySheet({ id, observationId }: { id: number; observationId: string }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const schedule = useSchedule();
   const registro = useRegistro();
   const close = useCloseSheet();
@@ -104,13 +102,7 @@ export function VerifySheet({ id, observationId }: { id: number; observationId: 
     }
   }, [options, close]);
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   if (!row || !options || options.status === "auto") return null;
 

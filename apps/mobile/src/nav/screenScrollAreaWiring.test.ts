@@ -15,6 +15,14 @@ const TELAS = [
   "sheets/SettingsSheet.tsx",
   "sheets/AlarmsSheet.tsx",
   "sheets/PlacesSheet.tsx",
+  "sheets/VerifySheet.tsx",
+  "sheets/OverrideSheet.tsx",
+  "sheets/PastOverridesSheet.tsx",
+  "sheets/HolidaySheet.tsx",
+  "sheets/RepeatSheet.tsx",
+  "sheets/AlarmIntroSheet.tsx",
+  "sheets/NetworkInfoSheet.tsx",
+  "sheets/AlightPickerSheet.tsx",
 ] as const;
 
 describe("screenScrollArea wiring (v1-e2-21)", () => {

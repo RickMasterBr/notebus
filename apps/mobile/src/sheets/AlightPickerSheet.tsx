@@ -8,7 +8,7 @@
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { passageInfo, timepointPositions } from "@notebus/domain";
 import { createContext, useContext, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSchedule } from "../data/ScheduleProvider";
 import { filterAlightStops, formatAlightSubtitle } from "../data/alightSelection";
@@ -19,7 +19,7 @@ import { CrossGlyph } from "../ui/Glyphs";
 import { SheetHandle } from "./SheetHandle";
 import { useAlightPick } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { pressedStyle } from "../ui/pressed";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
@@ -50,7 +50,6 @@ export function AlightPickerSheet({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const schedule = useSchedule();
   const close = useCloseSheet();
   const alightPick = useAlightPick();
@@ -84,13 +83,7 @@ export function AlightPickerSheet({
     [pattern, scheduleData],
   );
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   if (!pattern || !scheduleData) return null;
 

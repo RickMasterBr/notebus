@@ -18,10 +18,8 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
 import { lisbonWallClock } from "@notebus/domain";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { lisbonDateText } from "../data/BackupProvider";
 import { useNow } from "../data/NowProvider";
 import { currentValidFrom } from "../data/settingsView";
@@ -34,7 +32,7 @@ import { minTouch, radius, space, type, useTheme } from "../theme";
 import { ListRow } from "../ui/ListRow";
 import { SheetHandle } from "./SheetHandle";
 import { type StackedDetents, StackedSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
 
@@ -51,8 +49,6 @@ const DETENTS: StackedDetents = { snapPoints: ["82%"], initialIndex: 0, Handle: 
 
 export function NetworkInfoSheet({ id }: { id: number }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const db = getSharedDb();
 
   const now = useNow();
@@ -98,13 +94,7 @@ export function NetworkInfoSheet({ id }: { id: number }) {
     });
   }, [db, now, unknown]);
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   return (
     <HeightContext.Provider value={setHandleHeight}>

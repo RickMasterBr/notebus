@@ -13,12 +13,10 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCalendarEdits } from "../data/CalendarEditsProvider";
 import { useNow } from "../data/NowProvider";
 import { useSchedule } from "../data/ScheduleProvider";
@@ -36,7 +34,7 @@ import { t } from "../i18n";
 import { minTouch, radius, space, type, useTheme } from "../theme";
 import { SheetHandle } from "./SheetHandle";
 import { type StackedDetents, StackedSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { activeSheet } from "./stack";
 import { useSheets } from "./SheetsContext";
 import { closeAndClearSwipeable, openSingleSwipeable } from "./swipeCoordinator";
@@ -57,8 +55,6 @@ const DETENTS: StackedDetents = { snapPoints: ["82%"], initialIndex: 0, Handle: 
 
 export function PastOverridesSheet({ id }: { id: number }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const { state } = useSheets();
   const calendarEdits = useCalendarEdits();
   const schedule = useSchedule();
@@ -90,13 +86,7 @@ export function PastOverridesSheet({ id }: { id: number }) {
     }
   }, [isTop, schedule, loadData]);
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const handleDelete = async (item: CalendarOverrideItem) => {
     const res = await calendarEdits.deleteOverride(item.id, now());
