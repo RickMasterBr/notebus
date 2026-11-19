@@ -3,7 +3,7 @@
  * cada um num cartão de ponto. Sem nenhum ponto aberto ainda: nada (só a pílula; texto de convite é questão aberta).
  * Esqueleto (D-127) enquanto a lista de pontos, os horários e os últimos pontos não chegam.
  */
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { usePlaces } from "../data/PlacesProvider";
@@ -14,7 +14,8 @@ import { useStopIndex } from "../data/StopIndexProvider";
 import { realNow } from "../data/clock";
 import { nearbyStopIdsByFix } from "../data/nearbyByFix";
 import { pickNearbyCards } from "../data/nearbyCards";
-import { useLastFix } from "../data/PositionProvider";
+import { useLastFix, usePositionPermission, usePositionStore } from "../data/PositionProvider";
+import { shouldRewarmFix } from "../data/rewarmFix";
 import { useStopLocations } from "../data/StopLocationsProvider";
 import { type StopCard, buildStopCard } from "../data/stopCard";
 import { stopCardLeaveAtSubtitle } from "../data/stopCardLeaveAt";
@@ -42,6 +43,9 @@ export function NearbyStops() {
   const skeleton = useSkeletonVisible(loading);
 
   const fix = useLastFix();
+  const store = usePositionStore();
+  const permission = usePositionPermission();
+  const lastWarmAt = useRef<number | null>(null);
   const locations = useStopLocations();
   const byFix = useMemo(
     () => nearbyStopIdsByFix(fix, realNow(), locations.stops),
@@ -61,6 +65,17 @@ export function NearbyStops() {
   useEffect(() => {
     if (DIAG_SCROLL) recordDiagEvent(`perto fonte=${picked.source} fix=${byFix.length} recentes=${recent.ids.length} cartoes=${picked.cards.length} estados=${stops.status}/${schedule.status}/${recent.status}`);
   }, [picked.source, byFix.length, recent.ids.length, picked.cards.length, stops.status, schedule.status, recent.status]);
+
+  useEffect(() => {
+    const now = realNow();
+    const ageSec = fix ? Math.round((now - fix.atMs) / 1000) : "nenhuma";
+    const accM = fix && fix.accuracyM !== null ? Math.round(fix.accuracyM) : "nenhuma";
+    if (DIAG_SCROLL) recordDiagEvent(`perto posicao idade=${ageSec} prec=${accM} perm=${permission}`);
+    if (shouldRewarmFix(fix, now, lastWarmAt.current, permission)) {
+      lastWarmAt.current = now;
+      void store.warm();
+    }
+  }, [instant, fix, permission, store]);
 
   if (loading || skeleton) return skeleton ? <Section><Skeleton variant="card" /></Section> : null;
   if (picked.cards.length === 0) return null;
