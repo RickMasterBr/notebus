@@ -155,14 +155,12 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: "50%",
     width: 4,
-    borderRadius: 2,
   },
   railBottom: {
     position: "absolute",
     top: "50%",
     bottom: 0,
     width: 4,
-    borderRadius: 2,
   },
   dot: {
     width: 14,
