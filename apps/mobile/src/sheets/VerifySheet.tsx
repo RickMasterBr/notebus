@@ -6,7 +6,7 @@
  * Sem FlatList; segue a moldura da AlightSheet. Sem emoji.
  */
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
-import { type VerifyPassage, lisbonWallClock, verifyOptions } from "@notebus/domain";
+import { type VerifyPassage, displayCenter, lisbonWallClock, verifyOptions } from "@notebus/domain";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
@@ -247,10 +247,10 @@ export function VerifySheet({ id, observationId }: { id: number; observationId: 
                     const d = Math.round(c.deviation);
                     const devText =
                       d > 0
-                        ? t("sheet_verify.trip.late", { time: hhmm(c.base.minute), minutes: d })
+                        ? t("sheet_verify.trip.late", { time: hhmm(displayCenter(c.base.minute)), minutes: d })
                         : d < 0
-                          ? t("sheet_verify.trip.early", { time: hhmm(c.base.minute), minutes: Math.abs(d) })
-                          : t("sheet_verify.trip.on_time", { time: hhmm(c.base.minute) });
+                          ? t("sheet_verify.trip.early", { time: hhmm(displayCenter(c.base.minute)), minutes: Math.abs(d) })
+                          : t("sheet_verify.trip.on_time", { time: hhmm(displayCenter(c.base.minute)) });
 
                     const subText = c.alightHint
                       ? t("sheet_verify.ride_hint", {
@@ -260,7 +260,7 @@ export function VerifySheet({ id, observationId }: { id: number; observationId: 
                       : t("sheet_verify.trip.detail", {
                           destination: destName,
                           first_stop: originName,
-                          time: hhmm(c.departureMinute ?? 0),
+                          time: hhmm(displayCenter(c.departureMinute ?? 0)),
                         });
 
                     return (
@@ -307,15 +307,15 @@ export function VerifySheet({ id, observationId }: { id: number; observationId: 
                     const d = Math.round(c.deviation);
                     const devText =
                       d > 0
-                        ? t("sheet_verify.trip.late", { time: hhmm(c.base.minute), minutes: d })
+                        ? t("sheet_verify.trip.late", { time: hhmm(displayCenter(c.base.minute)), minutes: d })
                         : d < 0
-                          ? t("sheet_verify.trip.early", { time: hhmm(c.base.minute), minutes: Math.abs(d) })
-                          : t("sheet_verify.trip.on_time", { time: hhmm(c.base.minute) });
+                          ? t("sheet_verify.trip.early", { time: hhmm(displayCenter(c.base.minute)), minutes: Math.abs(d) })
+                          : t("sheet_verify.trip.on_time", { time: hhmm(displayCenter(c.base.minute)) });
 
                     const subText = t("sheet_verify.trip.detail", {
                       destination: destName,
                       first_stop: originName,
-                      time: hhmm(c.departureMinute ?? 0),
+                      time: hhmm(displayCenter(c.departureMinute ?? 0)),
                     });
 
                     return (

@@ -13,6 +13,7 @@ import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { lisbonWallClock } from "@notebus/domain";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import Animated, { Easing, FadeIn, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRecentStops } from "../data/RecentStopsProvider";
 import { useRegistro } from "../data/RegistroProvider";
@@ -31,7 +32,7 @@ import { realNow } from "../data/clock";
 import { useNow } from "../data/NowProvider";
 import { takeBoardOverIntent } from "../notifications/pendingIntent";
 import { t } from "../i18n";
-import { minTouch, radius, space, type, useTheme } from "../theme";
+import { minTouch, motion, radius, space, type, useTheme } from "../theme";
 import { ChevronRightGlyph, PinGlyph } from "../ui/Glyphs";
 import { ChoiceSheetBody } from "../ui/ChoiceSheetBody";
 import { ConfidenceSeal } from "../ui/ConfidenceSeal";
@@ -43,6 +44,7 @@ import { useSkeletonVisible } from "../ui/useSkeletonVisible";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets, useStopPick } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
+import { useReduceMotion } from "./useReduceMotion";
 import { containerHeightOf, detentMetrics } from "./scrollInset";
 import { pressedStyle } from "../ui/pressed";
 
@@ -90,6 +92,7 @@ export function BoardSheet({ id, stopId: initialStopId }: { id: number; stopId: 
   const { dispatch } = useSheets();
   const stopPick = useStopPick();
   const close = useCloseSheet();
+  const reduceMotion = useReduceMotion();
   const [handleHeight, setHandleHeight] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [step, setStep] = useState<BoardStep>(() => {
@@ -357,18 +360,20 @@ export function BoardSheet({ id, stopId: initialStopId }: { id: number; stopId: 
             )}
 
             {step.kind === "choose" && (
-              <ChoiceSheetBody
-                title={choiceStepInfo?.kind === "choose" ? choiceStepInfo.title : ""}
-                subtitle={choiceStepInfo?.kind === "choose" ? choiceStepInfo.subtitle : undefined}
-                error={error ?? undefined}
-                options={boardOverOptions().map((opt) => ({
-                  id: opt.id,
-                  label: t(opt.labelKey),
-                  tone: opt.tone,
-                }))}
-                onSelect={(optId) => void handleOption(optId as BoardOverOption["id"])}
-                busy={busyState}
-              />
+              <Animated.View entering={reduceMotion ? FadeIn.duration(motion.normal) : riseIn}>
+                <ChoiceSheetBody
+                  title={choiceStepInfo?.kind === "choose" ? choiceStepInfo.title : ""}
+                  subtitle={choiceStepInfo?.kind === "choose" ? choiceStepInfo.subtitle : undefined}
+                  error={error ?? undefined}
+                  options={boardOverOptions().map((opt) => ({
+                    id: opt.id,
+                    label: t(opt.labelKey),
+                    tone: opt.tone,
+                  }))}
+                  onSelect={(optId) => void handleOption(optId as BoardOverOption["id"])}
+                  busy={busyState}
+                />
+              </Animated.View>
             )}
 
             {step.kind === "alight" && (() => {
@@ -442,6 +447,18 @@ export function BoardSheet({ id, stopId: initialStopId }: { id: number; stopId: 
       </StackedSheet>
     </HeightContext.Provider>
   );
+}
+
+const RISE = 12;
+
+/** Entrada da pergunta "Você ainda está na viagem…" (P0-4 da P0): sobe 12 pt e aparece, em `motion.normal` (a da pílula). */
+function riseIn() {
+  "worklet";
+  const timing = { duration: motion.normal, easing: Easing.out(Easing.ease) };
+  return {
+    initialValues: { opacity: 0, transform: [{ translateY: RISE }] },
+    animations: { opacity: withTiming(1, timing), transform: [{ translateY: withTiming(0, timing) }] },
+  };
 }
 
 function ChoiceRow({ choice, onPress }: { choice: BoardChoice; onPress: () => void }) {
