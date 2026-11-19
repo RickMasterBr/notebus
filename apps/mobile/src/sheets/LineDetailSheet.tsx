@@ -3,7 +3,7 @@
  * Exibição só de leitura dos percursos e horários-base da linha.
  * Moldura D-150 (altura fixa, BottomSheetScrollView, sem constante nova).
  */
-import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import { BottomSheetScrollView, useBottomSheet } from "@gorhom/bottom-sheet";
 import { type DayTypeCode, dayTypeOf, lisbonWallClock } from "@notebus/domain";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -22,27 +22,36 @@ import { getSharedDb } from "../db/sharedDb";
 import { t } from "../i18n";
 import { minTouch, radius, space, type, useTheme } from "../theme";
 import { Chip } from "../ui/Chip";
-import { CrossGlyph } from "../ui/Glyphs";
 import { LineBadge } from "../ui/LineBadge";
 import { Skeleton } from "../ui/Skeleton";
+import { HiddenBelowSpacer } from "./HiddenBelowSpacer";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
-import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
+import { type StackedDetents, StackedSheet } from "./StackedSheet";
 import { containerHeightOf, detentMetrics } from "./scrollInset";
+import type { Detent } from "./stack";
 import { pressedStyle } from "../ui/pressed";
 
-const HeightContext = createContext<(height: number) => void>(() => {});
+const LineDetailContext = createContext<{ detent: Detent; setHandleHeight: (height: number) => void }>({
+  detent: 1,
+  setHandleHeight: () => {},
+});
 
 function LineDetailHandle({ onClose }: { onClose: () => void }) {
-  const setHandleHeight = useContext(HeightContext);
+  const { detent, setHandleHeight } = useContext(LineDetailContext);
+  const { snapToIndex } = useBottomSheet();
   return (
     <View collapsable={false} onLayout={(e) => setHandleHeight(e.nativeEvent.layout.height)}>
-      <SheetHandle kind="close" hideCloseButton onPress={onClose} />
+      <SheetHandle
+        kind="adjustable"
+        detent={detent}
+        onIncrement={() => snapToIndex(Math.min(detent + 1, 2))}
+        onDecrement={() => snapToIndex(Math.max(detent - 1, 0))}
+        onClose={onClose}
+      />
     </View>
   );
 }
-
-const DETENTS: StackedDetents = { snapPoints: ["95%"], initialIndex: 0, Handle: LineDetailHandle };
 
 const DAY_TYPES: readonly DayTypeCode[] = ["weekday", "saturday", "sunday_holiday"];
 
@@ -51,11 +60,11 @@ export function LineDetailSheet({ id, lineId }: { id: number; lineId: string }) 
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const { dispatch } = useSheets();
-  const handleClose = useCloseSheet();
   const scheduleState = useSchedule();
   const now = useNow();
   const db = getSharedDb();
 
+  const [detent, setDetent] = useState<Detent>(1);
   const [handleHeight, setHandleHeight] = useState(0);
   const [loading, setLoading] = useState(true);
   const [line, setLine] = useState<NetworkLineItem | null>(null);
@@ -98,10 +107,24 @@ export function LineDetailSheet({ id, lineId }: { id: number; lineId: string }) 
 
   const activePatternId = selectedPatternId || (patterns[0]?.id ?? "");
 
+  const onChange = useCallback((index: number) => setDetent(index === 0 ? 0 : index === 1 ? 1 : 2), []);
+
+  const detents = useMemo<StackedDetents>(
+    () => ({
+      snapPoints: ["25%", "50%", "95%"],
+      initialIndex: 1,
+      Handle: LineDetailHandle,
+      onChange,
+      enableContentPanningGesture: false,
+    }),
+    [onChange],
+  );
+  const context = useMemo(() => ({ detent, setHandleHeight }), [detent]);
+
   const scrollAreaHeight = Math.max(
     80,
     Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
+      detentMetrics(detents.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
         ?.scrollAreaHeight ?? 0,
     ),
   );
@@ -129,8 +152,8 @@ export function LineDetailSheet({ id, lineId }: { id: number; lineId: string }) 
   );
 
   return (
-    <HeightContext.Provider value={setHandleHeight}>
-      <StackedSheet id={id} detents={DETENTS}>
+    <LineDetailContext.Provider value={context}>
+      <StackedSheet id={id} detents={detents}>
         <View collapsable={false} style={{ height: scrollAreaHeight, overflow: "hidden" }}>
           {/* Cabeçalho */}
           <View style={styles.header}>
@@ -151,16 +174,6 @@ export function LineDetailSheet({ id, lineId }: { id: number; lineId: string }) 
                 </View>
               )}
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("common.close")}
-              onPress={handleClose}
-              style={({ pressed }) => [styles.closeHitTarget, pressedStyle(pressed)]}
-            >
-              <View style={[styles.closeIconCircle, { backgroundColor: colors.fill }]}>
-                <CrossGlyph color={colors.textSecondary} />
-              </View>
-            </Pressable>
           </View>
 
           {loading ? (
@@ -335,11 +348,12 @@ export function LineDetailSheet({ id, lineId }: { id: number; lineId: string }) 
                   </Text>
                 ) : null}
               </View>
+              <HiddenBelowSpacer snapPoints={detents.snapPoints} />
             </BottomSheetScrollView>
           )}
         </View>
       </StackedSheet>
-    </HeightContext.Provider>
+    </LineDetailContext.Provider>
   );
 }
 
@@ -356,19 +370,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
-  },
-  closeHitTarget: {
-    minWidth: minTouch,
-    minHeight: minTouch,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  closeIconCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
   },
   scrollContent: {
     paddingHorizontal: space.md,
