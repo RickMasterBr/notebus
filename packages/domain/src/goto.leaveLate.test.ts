@@ -55,9 +55,9 @@ describe("ônibus fica até passar", () => {
     expect(cards.some((c) => c.kind === "bus" && formatServiceMinute(c.beAtStop) === "08:06")).toBe(true);
   });
 
-  it("C2: leaveAtPassed é falso antes, falso no minuto igual e verdadeiro depois de sair às", () => {
+  it("C2: leaveAtPassed é falso antes de sair às e verdadeiro no minuto igual e depois (revisto pela P0-9)", () => {
     expect(t0810(7, 57)!.leaveAtPassed).toBe(false);
-    expect(t0810(7, 58)!.leaveAtPassed).toBe(false);
+    expect(t0810(7, 58)!.leaveAtPassed).toBe(true);
     expect(t0810(7, 59)!.leaveAtPassed).toBe(true);
     expect(t0810(8, 6)!.leaveAtPassed).toBe(true);
   });

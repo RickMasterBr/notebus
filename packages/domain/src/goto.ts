@@ -67,7 +67,7 @@ export interface BusCandidate {
   beAtStop: number;
   /** "Sair às" (a pé até o embarque, o maior valor da faixa). */
   leaveAt: number;
-  /** A hora de sair já passou, mas o ônibus ainda não (o cartão fica até a hora do ônibus passar no embarque). */
+  /** A hora de sair chegou (inclusive o minuto exato de `leaveAt`) e o ônibus ainda não passou: o cartão fica até a hora do ônibus passar no embarque. */
   leaveAtPassed: boolean;
   /** "Chega ~". */
   arriveAt: number;
@@ -204,7 +204,7 @@ function rawBusCandidates(option: BusOption, input: GotoInput): RawBusCandidate[
         patternId: trip.patternId,
         beAtStop,
         leaveAt,
-        leaveAtPassed: leaveAt < nowMinute,
+        leaveAtPassed: leaveAt <= nowMinute,
         arriveAt: displayCenter(arrive + afterAlight.mid),
         until: displayCenter(until + afterAlight.until),
         usedRideTimes: segment !== null,
