@@ -20,9 +20,7 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePlaces } from "../data/PlacesProvider";
 import { useSchedule } from "../data/ScheduleProvider";
 import { useToast } from "../data/ToastProvider";
@@ -55,7 +53,7 @@ import { ListRow } from "../ui/ListRow";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { activeSheet } from "./stack";
 import { closeAndClearSwipeable, openSingleSwipeable } from "./swipeCoordinator";
 import { pressedStyle } from "../ui/pressed";
@@ -75,8 +73,6 @@ const DETENTS: StackedDetents = { snapPoints: ["82%"], initialIndex: 0, Handle: 
 
 export function AlarmsSheet({ id }: { id: number }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const { state, dispatch } = useSheets();
   const places = usePlaces();
   const schedule = useSchedule();
@@ -116,13 +112,7 @@ export function AlarmsSheet({ id }: { id: number }) {
     }
   }, [isTop, loadData]);
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   // Metadados para linha do aviso (placeName, lineCode, leaveTime)
   const getMeta = useCallback(

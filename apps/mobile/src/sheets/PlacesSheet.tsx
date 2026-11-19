@@ -8,7 +8,7 @@
  */
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   runOnJS,
@@ -22,26 +22,29 @@ import { type PlaceRow, reorder } from "../db/places";
 import { t } from "../i18n";
 import { minTouch, radius, space, type, useTheme } from "../theme";
 import { EmptyState } from "../ui/EmptyState";
-import { ChevronRightGlyph, CrossGlyph, DragHandleGlyph, PlaceIconGlyph, PlusGlyph } from "../ui/Glyphs";
+import { ChevronRightGlyph, DragHandleGlyph, PlaceIconGlyph, PlusGlyph } from "../ui/Glyphs";
+import { ScreenTopBar } from "../ui/ScreenTopBar";
 import { useReorderTransition } from "../ui/useReorderTransition";
-import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
-import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { type StackedDetents, StackedSheet } from "./StackedSheet";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { pressedStyle } from "../ui/pressed";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
 
-function PlacesHandle({ onClose }: { onClose: () => void }) {
+function PlacesTopBar({ onClose }: { onClose: () => void }) {
   const setHandleHeight = useContext(HeightContext);
   return (
     <View collapsable={false} onLayout={(e) => setHandleHeight(e.nativeEvent.layout.height)}>
-      <SheetHandle kind="close" hideCloseButton onPress={onClose} />
+      <ScreenTopBar
+        title={t("places.title")}
+        onBack={onClose}
+      />
     </View>
   );
 }
 
-const DETENTS: StackedDetents = { snapPoints: ["95%"], initialIndex: 0, Handle: PlacesHandle };
+const DETENTS: StackedDetents = { snapPoints: ["95%"], initialIndex: 0, Handle: PlacesTopBar };
 
 interface ShortcutCardItemProps {
   place: PlaceRow;
@@ -155,8 +158,6 @@ function ShortcutCardItem({
 export function PlacesSheet({ id }: { id: number }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
-  const close = useCloseSheet();
   const { dispatch } = useSheets();
   const places = usePlaces();
   const [handleHeight, setHandleHeight] = useState(0);
@@ -178,13 +179,7 @@ export function PlacesSheet({ id }: { id: number }) {
     [shortcuts, places],
   );
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const renderNonShortcutCard = (place: PlaceRow) => {
     const routesCount = places.routes.filter(
@@ -227,27 +222,10 @@ export function PlacesSheet({ id }: { id: number }) {
             ]}
             showsVerticalScrollIndicator={false}
           >
-            {/* Cabeçalho */}
-            <View style={styles.header}>
-              <View style={styles.headerTitles}>
-                <Text accessibilityRole="header" style={[type.title, { color: colors.text }]}>
-                  {t("places.title")}
-                </Text>
-                <Text style={[type.caption, { color: colors.textSecondary }]}>
-                  {t("places.order_hint")}
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("common.close")}
-                onPress={close}
-                style={({ pressed }) => [styles.closeHitTarget, pressedStyle(pressed)]}
-              >
-                <View style={[styles.closeIconCircle, { backgroundColor: colors.fill }]}>
-                  <CrossGlyph color={colors.textSecondary} />
-                </View>
-              </Pressable>
-            </View>
+            {/* Dica de ordem */}
+            <Text style={[type.caption, styles.orderHint, { color: colors.textSecondary }]}>
+              {t("places.order_hint")}
+            </Text>
 
             {/* Lista de Atalhos */}
             {places.places.length === 0 ? (
@@ -312,29 +290,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     gap: space.md,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
+  orderHint: {
     paddingTop: space.xs,
-  },
-  headerTitles: {
-    flex: 1,
-    gap: 4,
-    paddingRight: space.sm,
-  },
-  closeHitTarget: {
-    minWidth: minTouch,
-    minHeight: minTouch,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  closeIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
   },
   list: {
     gap: space.sm,
