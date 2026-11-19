@@ -5,7 +5,7 @@
  */
 import { BottomSheetFlatList, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from "react-native";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -38,7 +38,7 @@ import { Skeleton } from "../ui/Skeleton";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { closeAndClearSwipeable, openSingleSwipeable } from "./swipeCoordinator";
 import { useKeyboardHeight } from "./useKeyboardHeight";
 import { pressedStyle } from "../ui/pressed";
@@ -69,7 +69,6 @@ type NetworkListItem =
 export function NetworkSheet({ id }: { id: number }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const { dispatch } = useSheets();
   const handleClose = useCloseSheet();
   const schedule = useSchedule();
@@ -191,13 +190,7 @@ export function NetworkSheet({ id }: { id: number }) {
     return items;
   }, [lines, stops, stopsView]);
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const handleLinePress = useCallback(
     (lineId: string) => {

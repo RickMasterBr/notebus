@@ -13,7 +13,7 @@
 import { BottomSheetScrollView, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { checkBusOption, gotoCards, lisbonWallClock } from "@notebus/domain";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNow } from "../data/NowProvider";
 import { usePlaces } from "../data/PlacesProvider";
@@ -31,7 +31,7 @@ import { LineBadge } from "../ui/LineBadge";
 import { SheetHandle } from "./SheetHandle";
 import { useAlightPick, useSheets, useStopPick } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { pressedStyle } from "../ui/pressed";
 import { hitSlopToMinTouch } from "../ui/touch";
 
@@ -63,7 +63,6 @@ export function OptionSheet({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const now = useNow();
   const close = useCloseSheet();
   const { dispatch } = useSheets();
@@ -453,13 +452,7 @@ export function OptionSheet({
     close();
   };
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   if ((!route && (!effectiveOriginPlaceId || !effectiveDestinationPlaceId)) || !scheduleData) return null;
 

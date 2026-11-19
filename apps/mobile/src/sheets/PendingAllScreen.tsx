@@ -18,7 +18,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -42,7 +41,7 @@ import { TripRecordCard } from "../ui/TripRecordCard";
 import { PendingSwipeRow } from "./PendingSwipeRow";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { closeAndClearSwipeable, openSingleSwipeable } from "./swipeCoordinator";
 import { pressedStyle } from "../ui/pressed";
 import { hitSlopToMinTouch } from "../ui/touch";
@@ -156,7 +155,6 @@ const AllCheckedCardView = memo(function AllCheckedCardView() {
 
 export function PendingAllScreen({ id }: { id: number }) {
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const { dispatch } = useSheets();
   const registro = useRegistro();
   const schedule = useSchedule();
@@ -193,13 +191,7 @@ export function PendingAllScreen({ id }: { id: number }) {
     });
   }, [liveObservations, registro.rides, scheduleData, instant]);
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const handleDeleteSingle = useCallback(
     async (observationId: string) => {

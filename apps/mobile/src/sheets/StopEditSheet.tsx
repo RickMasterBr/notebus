@@ -14,7 +14,7 @@
 import { BottomSheetScrollView, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { eq, ne } from "drizzle-orm";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNow } from "../data/NowProvider";
 import { useRecentStops } from "../data/RecentStopsProvider";
@@ -54,7 +54,7 @@ import { useSheets, useStopPick } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { afterCreateActions, showUndoAfterSave } from "../data/stopCreateFlow";
 import { placeFooterHeight, placeSheetFrame } from "./placeFrame";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { useKeyboardHeight } from "./useKeyboardHeight";
 import { pressedStyle } from "../ui/pressed";
 
@@ -84,7 +84,6 @@ export function StopEditSheet({
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const closeSheet = useCloseSheet();
   const { state, dispatch } = useSheets();
   const stopPick = useStopPick();
@@ -344,13 +343,7 @@ export function StopEditSheet({
     });
   };
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   const footerHeight = placeFooterHeight({
     minTouch,

@@ -9,7 +9,7 @@
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { type GotoCandidate, gotoCards, lisbonWallClock } from "@notebus/domain";
 import { createContext, memo, useCallback, useContext, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -30,7 +30,7 @@ import { LineBadge } from "../ui/LineBadge";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
-import { containerHeightOf, detentMetrics } from "./scrollInset";
+import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { closeAndClearSwipeable, openSingleSwipeable } from "./swipeCoordinator";
 import { pressedStyle } from "../ui/pressed";
 
@@ -194,7 +194,6 @@ const OptionRowItem = memo(function OptionRowItem({
 export function RouteSheet({ id, routeId }: { id: number; routeId: string }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const now = useNow();
   const close = useCloseSheet();
   const { dispatch } = useSheets();
@@ -293,13 +292,7 @@ export function RouteSheet({ id, routeId }: { id: number; routeId: string }) {
     }
   }, []);
 
-  const scrollAreaHeight = Math.max(
-    80,
-    Math.round(
-      detentMetrics(DETENTS.snapPoints, containerHeightOf(window.height, insets.top), handleHeight)[0]
-        ?.scrollAreaHeight ?? 0,
-    ),
-  );
+  const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
   if (!route || !originPlace || !destinationPlace) return null;
 
