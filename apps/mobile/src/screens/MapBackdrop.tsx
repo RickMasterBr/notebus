@@ -52,6 +52,7 @@ import type { PermissionState } from "../data/devicePosition";
 import { getSharedDb } from "../db/sharedDb";
 import { readLastMapPosition, writeLastMapPosition } from "../db/appState";
 import { t } from "../i18n";
+import { DIAG_SCROLL, recordDiagEvent } from "../sheets/diagScroll";
 import { useSheets } from "../sheets/SheetsContext";
 import { mapTouchPolicy } from "../sheets/mapTouchPolicy";
 import { useReduceMotion } from "../sheets/useReduceMotion";
@@ -173,11 +174,23 @@ export function MapBackdrop() {
       if (c.lat < south) south = c.lat;
       if (c.lat > north) north = c.lat;
     }
+    if (DIAG_SCROLL) {
+      recordDiagEvent(
+        `foco enquadra linha=${focusLineId} coords=${coords.length} w=${west.toFixed(4)} s=${south.toFixed(4)} e=${east.toFixed(4)} n=${north.toFixed(4)} bottom=${stopSheetInset} janela=${window.height} camera=${cameraRef.current ? "ok" : "nula"}`,
+      );
+    }
     cameraRef.current?.fitBounds([west, south, east, north], {
       padding: { bottom: stopSheetInset },
       duration: reduceMotion ? 0 : 600,
     });
   }, [focusLineId, opening, focusStopIds, stopLocations.stops, stopSheetInset, reduceMotion]);
+
+  useEffect(() => {
+    if (!DIAG_SCROLL || !focusLineId) return;
+    recordDiagEvent(
+      `foco linha=${focusLineId} pontos=${focusStopIds ? focusStopIds.size : 0} opening=${opening === null ? "nao" : "sim"} pilha=${state.stack.length} detent=${String(state.detent)}`,
+    );
+  }, [focusLineId, focusStopIds, opening, state.stack.length, state.detent]);
 
   const bannerOffset = chosen === null ? 0 : BANNER_BAND;
   const covered = state.stack.length > 1;

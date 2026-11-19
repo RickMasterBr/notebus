@@ -49,6 +49,7 @@ import { ScreenTopBar } from "../ui/ScreenTopBar";
 import { TripRecordCard } from "../ui/TripRecordCard";
 import { WeekSummaryRow } from "../ui/WeekSummaryRow";
 import { PendingSwipeRow } from "./PendingSwipeRow";
+import { DIAG_SCROLL, recordDiagEvent } from "./diagScroll";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { containerHeightOf, detentMetrics } from "./scrollInset";
@@ -574,6 +575,28 @@ export function RecordsScreen({ id }: { id: number }) {
             windowSize={7}
             maxToRenderPerBatch={10}
             removeClippedSubviews={false}
+            onLayout={
+              DIAG_SCROLL
+                ? (e) => {
+                    const h = e.nativeEvent.layout.height;
+                    recordDiagEvent(`registros lista layout h=${h}`);
+                  }
+                : undefined
+            }
+            onContentSizeChange={
+              DIAG_SCROLL
+                ? (_w, h) =>
+                    recordDiagEvent(`registros lista conteudo h=${h} linhas=${rows.length}`)
+                : undefined
+            }
+            onMomentumScrollEnd={
+              DIAG_SCROLL
+                ? (e) => {
+                    const y = e.nativeEvent.contentOffset.y;
+                    recordDiagEvent(`registros lista rolou y=${Math.round(y)} linhas=${rows.length}`);
+                  }
+                : undefined
+            }
             onScrollBeginDrag={() => {
               openSwipeableRef.current = closeAndClearSwipeable(openSwipeableRef.current);
             }}

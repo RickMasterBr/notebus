@@ -42,6 +42,7 @@ import { TripLegCard, type TripLegCardAlight } from "../ui/TripLegCard";
 import { TripProgress } from "../ui/TripProgress";
 import { TripStopRow } from "../ui/TripStopRow";
 import { pressedStyle } from "../ui/pressed";
+import { DIAG_SCROLL, recordDiagEvent } from "./diagScroll";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { containerHeightOf, detentMetrics } from "./scrollInset";
 
@@ -264,6 +265,13 @@ export function TripScreen({ id }: { id: number }) {
     return idx >= 0 ? idx : undefined;
   }, [rows, highlightedPosition]);
 
+  useEffect(() => {
+    if (!DIAG_SCROLL) return;
+    recordDiagEvent(
+      `viagem destaque pos=${String(highlightedPosition)} linhas=${rows.length} idxInicial=${initialScrollIndex ?? "nenhum"}`,
+    );
+  }, [highlightedPosition, rows.length, initialScrollIndex]);
+
   const secondBtnLabel = choosing
     ? t("common.cancel")
     : choice.position !== null
@@ -347,7 +355,28 @@ export function TripScreen({ id }: { id: number }) {
                   data={filteredRows}
                   keyExtractor={(item) => String(item.position)}
                   initialScrollIndex={initialScrollIndex}
-                  onScrollToIndexFailed={() => {}}
+                  onScrollToIndexFailed={(info) => {
+                    if (!DIAG_SCROLL) return;
+                    const index = info.index;
+                    const medido = info.highestMeasuredFrameIndex;
+                    recordDiagEvent(`viagem scrollToIndex falhou index=${index} medido=${medido}`);
+                  }}
+                  onLayout={
+                    DIAG_SCROLL
+                      ? (e) => {
+                          const h = e.nativeEvent.layout.height;
+                          recordDiagEvent(`viagem lista layout h=${h}`);
+                        }
+                      : undefined
+                  }
+                  onContentSizeChange={
+                    DIAG_SCROLL
+                      ? (_w, h) =>
+                          recordDiagEvent(
+                            `viagem lista conteudo h=${h} linhas=${filteredRows.length}`,
+                          )
+                      : undefined
+                  }
                   ListHeaderComponent={
                     <View style={styles.headerContainer}>
                       {header.kind === "ongoing" ? (
