@@ -1,7 +1,7 @@
 /** A rota `tela` do native stack: desenha a entrada pedida com o mesmo conteúdo da folha. */
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRegistro } from "../data/RegistroProvider";
 import { useSchedule } from "../data/ScheduleProvider";
@@ -52,6 +52,7 @@ export function TelaScreen({ route, navigation }: NativeStackScreenProps<RootPar
   // A pílula da viagem a bordo (D-391, D-412, D-457) mora aqui, uma vez só, por cima do conteúdo de toda tela. Os hooks
   // novos ficam antes do `if (!entry) return null;`, para a ordem não variar entre a tela que existe e a que foi limpa.
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const { tripCard } = useRegistro();
   const schedule = useSchedule();
   const choice = useTripAlightChoice(tripCard?.rideId ?? null);
@@ -93,6 +94,15 @@ export function TelaScreen({ route, navigation }: NativeStackScreenProps<RootPar
         line: tripCard?.line ?? null,
       })
     : null;
+
+  // DIAG (achados 9 e 11 da S-323): registra o que a pílula decidiu nesta tela e o fontScale real do aparelho.
+  // Só na build `diag`; nada do que a pílula mostra ou faz depende desta linha.
+  useEffect(() => {
+    if (!DIAG_SCROLL || !entry) return;
+    recordDiagEvent(
+      `pilula id=${entry.id} kind=${entry.kind} modo=${view ? view.mode : "nenhuma"} viagem=${tripCard !== null ? "sim" : "nao"} pilha=${sheetState.stack.length} fontScale=${fontScale.toFixed(3)}`,
+    );
+  }, [entry, view?.mode, tripCard, sheetState.stack.length, fontScale]);
 
   const onDrag = useCallback(
     (translationX: number) => {
