@@ -39,9 +39,10 @@ export function recordWeight(record: WeightInput, now: number, validFrom: string
  *
  * Com pesos iguais é o percentil "de Hazen" (posição do i-ésimo de n = (i − 0,5) / n), e `q = 0,5` dá a mediana de
  * sempre (número par de valores: a média dos dois do meio). A P-04 não fixou o método; este é a proposta da E-03.
+ * Em empate de valor, o de menor peso vem antes: sem isso a ordem de entrada decidia a posição acumulada (E-121).
  */
 export function weightedQuantile(items: readonly { value: number; weight: number }[], q: number): number {
-  const sorted = items.filter((i) => i.weight > 0).sort((a, b) => a.value - b.value);
+  const sorted = items.filter((i) => i.weight > 0).sort((a, b) => a.value - b.value || a.weight - b.weight);
   if (sorted.length === 0) throw new Error("weightedQuantile: nenhum valor com peso");
   const total = sorted.reduce((s, i) => s + i.weight, 0);
   let before = 0;
