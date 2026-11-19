@@ -412,6 +412,42 @@ test('L12 a linha FALHA so muda o veredito com codigo 2', () => {
   limpa(p.amb);
 });
 
+// como dispatchFalha, mas escreve no stdout (onde o dispatch poe a linha do gate)
+const dispatchSaida = (amb, texto, codigo = 1) => {
+  const arq = path.join(amb.tmp, `dispatch-saida-${codigo}.mjs`);
+  writeFileSync(arq, `process.stdout.write(${JSON.stringify(texto)});\nprocess.exit(${codigo});\n`);
+  return arq;
+};
+
+test('L13 (infra-21) o rodar repassa FALHA (stderr) e REPROVADO (stdout) coloridos; sem cor, identicos', () => {
+  const limpo = (t) => t.replace(/\x1b\[[0-9;]*m/g, '');
+  const cor = (v) => ({ NOTEBUS_COR: v, NO_COLOR: '', TERM: 'xterm' });
+  const falha = 'FALHA GATE_REPROVADO v1-x {}\n';
+  const gate = 'REPROVADO v1-x NAO_COMMITADO,SEM_COMMIT\n';
+  let p = pronto();
+  let r = rodarStreams(p.amb, ['tarefa-x', '--sim', '--sem-registro'], { raiz: p.raiz, env: { ...cor('1'), RODAR_DISPATCH_TESTE: dispatchFalha(p.amb, falha) } });
+  assert.ok(r.stderr.includes('\x1b[31;1mFALHA\x1b[0m'), r.stderr);
+  assert.ok(limpo(r.stderr).includes(falha));
+  limpa(p.amb);
+
+  p = pronto();
+  r = rodarStreams(p.amb, ['tarefa-x', '--sim', '--sem-registro'], { raiz: p.raiz, env: { ...cor('0'), RODAR_DISPATCH_TESTE: dispatchFalha(p.amb, falha) } });
+  assert.ok(r.stderr.includes(falha));
+  assert.ok(!r.stderr.includes('\x1b['));
+  limpa(p.amb);
+
+  p = pronto();
+  r = rodarStreams(p.amb, ['tarefa-x', '--sim', '--sem-registro'], { raiz: p.raiz, env: { ...cor('1'), RODAR_DISPATCH_TESTE: dispatchSaida(p.amb, gate) } });
+  assert.ok(r.stdout.includes('\x1b[31;1mREPROVADO\x1b[0m'), r.stdout);
+  limpa(p.amb);
+
+  p = pronto();
+  r = rodarStreams(p.amb, ['tarefa-x', '--sim', '--sem-registro'], { raiz: p.raiz, env: { ...cor('0'), RODAR_DISPATCH_TESTE: dispatchSaida(p.amb, gate) } });
+  assert.ok(r.stdout.includes(gate));
+  assert.ok(!r.stdout.includes('\x1b['));
+  limpa(p.amb);
+});
+
 test('cor (infra-19): NOTEBUS_COR=1 pinta o resumo e abre linha em branco; NOTEBUS_COR=0 fica como sempre', () => {
   const amb = ambiente();
   contrato(amb);
