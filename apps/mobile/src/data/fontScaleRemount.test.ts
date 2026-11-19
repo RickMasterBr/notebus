@@ -14,9 +14,9 @@ describe("fontScaleRemount (Item 2 puro, FN-3)", () => {
     expect(nextFontScaleKey(1.2, 1.5, 3)).toBe(4);
   });
 
-  it("diminui: não remonta (mantém a chave atual)", () => {
-    expect(nextFontScaleKey(1.5, 1.0, 2)).toBe(2);
-    expect(nextFontScaleKey(1.2, 1.0, 0)).toBe(0);
+  it("diminui: também remonta e incrementa a chave (achado 10 da S-323)", () => {
+    expect(nextFontScaleKey(1.5, 1.0, 2)).toBe(3);
+    expect(nextFontScaleKey(2.6, 1.0, 0)).toBe(1);
   });
 
   it("igual: não remonta (mantém a chave atual)", () => {
@@ -31,12 +31,14 @@ describe("fontScaleRemount (Item 2 puro, FN-3)", () => {
     expect(k2).toBe(2);
   });
 
-  it("valores em ponto flutuante quase iguais: diferença menor que 0.001 não conta como aumento", () => {
+  it("valores em ponto flutuante quase iguais: diferença menor que 0.001 não conta como mudança", () => {
     expect(nextFontScaleKey(1.0, 1.0005, 0)).toBe(0);
     expect(nextFontScaleKey(1.0, 1.00099, 0)).toBe(0);
     expect(nextFontScaleKey(1.0009, 1.0015, 0)).toBe(0);
-    // Exatamente ou acima de 0.001 conta como aumento
+    // Exatamente ou acima de 0.001 conta como mudança
     expect(nextFontScaleKey(1.0, 1.001, 0)).toBe(1);
     expect(nextFontScaleKey(1.0, 1.0015, 0)).toBe(1);
+    expect(nextFontScaleKey(1.0005, 1.0, 0)).toBe(0);
+    expect(nextFontScaleKey(1.0015, 1.0, 0)).toBe(1);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * A pílula da viagem a bordo (D-391, D-412, D-457; ideia 308; desenho da Jornada §1.1 e §1.2, só no estado a bordo):
  * expandida, uma cápsula de 250 × 52 com o selo da linha, "A bordo", a paragem com a hora e a seta; recolhida, uma
- * bolinha de 44 com o selo e um anel em quartos com o progresso da viagem. As duas abrem a Tela de viagem no toque.
+ * bolinha de 56 com o selo e um anel em quartos com o progresso da viagem. As duas abrem a Tela de viagem no toque.
  *
  * Entra subindo 12 pt em `motion.normal` (como o `dropIn` do TripCard, ao contrário) e sai esmaecendo em `motion.fast`;
  * com "Reduzir movimento" só esmaece (4.5 §2.5). Arrastar 40 pt para o lado recolhe (à direita, expandida) ou expande
@@ -37,8 +37,8 @@ export function useTripPillInset(): number {
 const PILL_WIDTH = 250;
 /** Altura mínima da cápsula expandida (52 pt). */
 const PILL_MIN_HEIGHT = 52;
-/** Bolinha recolhida: 44 pt, o alvo mínimo de toque (4.4 §5.12). */
-const PILL_BUBBLE = minTouch;
+/** Bolinha recolhida: 56 pt, o alvo mínimo de toque (44, 4.4 §5.12) mais 12 (achado 4 da S-323: com 44 o selo encostava no anel). */
+const PILL_BUBBLE = minTouch + 12;
 /** Espessura do anel da bolinha. */
 const RING_WIDTH = 3;
 /** Quanto a pílula sobe ao entrar. */
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  // Bolinha recolhida (44 × 44), com o selo no meio.
+  // Bolinha recolhida (56 × 56), com o selo no meio.
   bubble: {
     width: PILL_BUBBLE,
     height: PILL_BUBBLE,
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     ...elevation.card,
   },
-  // O anel: um círculo de 44 com 3 de borda, girado -45° para o preenchimento começar no alto e seguir para a direita.
+  // O anel: um círculo de 56 com 3 de borda, girado -45° para o preenchimento começar no alto e seguir para a direita.
   ring: {
     position: "absolute",
     width: PILL_BUBBLE,
