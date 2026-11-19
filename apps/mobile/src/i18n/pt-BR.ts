@@ -55,6 +55,7 @@ export const ptBR = {
   "first_run.start_failed": "Não foi possível começar. Nada foi alterado. Tente de novo.", // provisório
   "search.group.stops": "Pontos",
   "search.group.lines": "Linhas", // provisório
+  "search.group.by_line": "Por linha", // provisório
   "search.group.recent": "Recentes",
   "search.empty.prompt": "Busque um ponto pelo nome, apelido ou número, ou uma linha pelo número", // provisório
   "search.empty.no_results": "Nada encontrado para “{{term}}”",
