@@ -10,8 +10,8 @@ const fonte = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8')
 
 const ARQUIVOS = ['../dispatch.mjs', './predespacho.mjs', './rodar.mjs'];
 
-test('MAX_DESPACHOS vale 3', () => {
-  assert.equal(MAX_DESPACHOS, 3);
+test('MAX_DESPACHOS vale 4', () => {
+  assert.equal(MAX_DESPACHOS, 4);
 });
 
 for (const rel of ARQUIVOS) {
