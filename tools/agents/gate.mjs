@@ -10,6 +10,7 @@ import { gravar } from './lib/gate/saida.mjs';
 import { selecionar } from './lib/gate/minimo.mjs';
 import { executar } from './lib/gate/execucao.mjs';
 import { comContagem, contarChamadas, lerTap, lerVitest, novosPorArquivo } from './lib/gate/contagem.mjs';
+import { repetirSeInstavel } from './lib/gate/repeticao.mjs';
 import { compararRelatorio } from './lib/gate/comparar.mjs';
 
 const TRAVA_MINUTOS = 60;
@@ -72,7 +73,15 @@ const rodada = async (ctx, estaticas) => {
     const vitest = `gate/vitest-${n + 1}.json`;
     const c = comContagem(comando.replaceAll('{saida}', saidaFwd), `${saidaFwd}/${vitest}`);
     const r = await executar({ comando: c.executar, pista: ctx.pista, saidaArquivo: path.join(ctx.saida, rel), tempoLimiteS: ctx.config.tempo_limite_comando_s });
-    comandos.push({ comando, origem, duracao_s: r.duracao_s, codigo_saida: r.codigo_saida, status: r.status, resumo: r.resumo, saida: rel });
+    const entrada = { comando, origem, duracao_s: r.duracao_s, codigo_saida: r.codigo_saida, status: r.status, resumo: r.resumo, saida: rel };
+    comandos.push(entrada);
+    if (c.leitor === 'vitest' && r.status === 'concluido' && r.codigo_saida !== 0) {
+      let json = null;
+      try {
+        json = JSON.parse(readFileSync(path.join(ctx.saida, vitest), 'utf8'));
+      } catch {}
+      if (json) entrada.repeticao = await repetirSeInstavel({ comandoExecutado: c.executar, pacote: c.pacote, json, mudados: arquivos, pista: ctx.pista, saida: ctx.saida, n: n + 1, tempoLimiteS: ctx.config.tempo_limite_comando_s, executar });
+    }
     if (!c.leitor || r.status !== 'concluido') continue;
     try {
       const tap = c.leitor === 'tap';
@@ -92,13 +101,16 @@ const rodada = async (ctx, estaticas) => {
   const testes = { novos_por_arquivo: {}, execucao };
 
   out.push(...rodar('G09', () => {
-    const mal = comandos.filter((c) => c.status === 'concluido' && c.codigo_saida !== 0);
+    const passouNaRepeticao = (c) => c.repeticao?.repetiu === true && c.repeticao.codigo_saida === 0;
+    const mal = comandos.filter((c) => c.status === 'concluido' && c.codigo_saida !== 0 && !passouNaRepeticao(c));
+    const instaveis = comandos.filter((c) => c.status === 'concluido' && c.codigo_saida !== 0 && passouNaRepeticao(c));
     const nao = (status, codigo, mensagem) => {
       const l = comandos.filter((c) => c.status === status);
       return l.length ? [it('nao_rodou', codigo, mensagem, l.map((c) => c.comando))] : [];
     };
     return [
-      ...(mal.length ? [it('falha', 'COMANDO_FALHOU', 'comando com codigo de saida diferente de 0', mal.map((c) => `${c.comando} (codigo ${c.codigo_saida}): ${c.resumo.split('\n')[0]}`))] : []),
+      ...(mal.length ? [it('falha', 'COMANDO_FALHOU', 'comando com codigo de saida diferente de 0', mal.flatMap((c) => [`${c.comando} (codigo ${c.codigo_saida}): ${c.resumo.split('\n')[0]}`, ...(c.repeticao?.repetiu ? [`repeticao: codigo ${c.repeticao.codigo_saida}: ${String(c.repeticao.resumo ?? '').split('\n')[0]}`] : [])]))] : []),
+      ...(instaveis.length ? [it('aviso', 'TESTE_INSTAVEL', 'teste caiu uma vez e passou na repeticao', instaveis.flatMap((c) => c.repeticao.falhos.flatMap((f) => f.testes.map((t) => `${c.comando}: ${f.arquivo}: ${t} (1a falha: ${f.primeira})`))))] : []),
       ...nao('sem_tempo', 'COMANDO_SEM_TEMPO', 'comando passou do tempo-limite'),
       ...nao('ferramenta_ausente', 'FERRAMENTA_AUSENTE', 'ferramenta do comando nao encontrada'),
       ...nao('erro', 'ERRO_AO_EXECUTAR', 'o comando nao pode ser iniciado'),
