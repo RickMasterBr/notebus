@@ -35,6 +35,7 @@ import { tripSummary } from "../data/tripSummary";
 import { useNowTick } from "../data/useNowTick";
 import { t } from "../i18n";
 import { minTouch, radius, space, type, useTheme } from "../theme";
+import { LineBadge } from "../ui/LineBadge";
 import { NoticeLine } from "../ui/NoticeCard";
 import { ScreenTopBar } from "../ui/ScreenTopBar";
 import { TripLegCard, type TripLegCardAlight } from "../ui/TripLegCard";
@@ -71,7 +72,8 @@ export function TripScreen({ id }: { id: number }) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const { colors } = useTheme();
-  const { tripCard: card, status, alight, rides, observations, records } = useRegistro();
+  const { tripCard: card, status, alight, notBoarded, dismiss, rides, observations, records } = useRegistro();
+  const unmatched = card !== null && (card.unmatched || card.trip === null);
   const schedule = useSchedule();
   const index = useStopIndex();
   const now = useNowTick();
@@ -287,6 +289,58 @@ export function TripScreen({ id }: { id: number }) {
                   {doneText}
                 </Text>
               </View>
+            ) : unmatched && card ? (
+              <>
+                <View style={styles.unmatchedBody}>
+                  <View style={styles.unmatchedHead}>
+                    {card.line ? <LineBadge code={card.line.code} color={card.line.color} /> : null}
+                    <Text style={[type.title, styles.unmatchedTitle, { color: colors.text }]}>
+                      {t("trip_card.unmatched")}
+                    </Text>
+                  </View>
+                  <Text style={[type.body, { color: colors.text }]}>
+                    {`${card.stopName} · ${card.boardedTime}`}
+                  </Text>
+                  {card.unmatchedNext ? (
+                    <Text style={[type.caption, { color: colors.textSecondary }]}>
+                      {card.unmatchedNext}
+                    </Text>
+                  ) : null}
+                </View>
+                <View
+                  style={[
+                    styles.footer,
+                    { paddingBottom: insets.bottom + space.sm, backgroundColor: colors.surface },
+                  ]}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("home.trip.not_boarded_button")}
+                    onPress={() => notBoarded(card)}
+                    style={({ pressed }) => [
+                      styles.footerBtnSecondary,
+                      pressedStyle(pressed),
+                    ]}
+                  >
+                    <Text style={[type.bodyStrong, { color: colors.accent }]}>
+                      {t("home.trip.not_boarded_button")}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("home.trip.dismiss_button")}
+                    onPress={() => dismiss(card)}
+                    style={({ pressed }) => [
+                      styles.footerBtnSecondary,
+                      pressedStyle(pressed),
+                    ]}
+                  >
+                    <Text style={[type.bodyStrong, { color: colors.accent }]}>
+                      {t("home.trip.dismiss_button")}
+                    </Text>
+                  </Pressable>
+                </View>
+              </>
             ) : (
               <>
                 <BottomSheetFlatList
@@ -435,6 +489,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: space.xl,
+  },
+  unmatchedBody: {
+    flex: 1,
+    padding: space.md,
+    gap: space.md,
+  },
+  unmatchedHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+  },
+  unmatchedTitle: {
+    flex: 1,
   },
   footer: {
     paddingTop: space.sm,
