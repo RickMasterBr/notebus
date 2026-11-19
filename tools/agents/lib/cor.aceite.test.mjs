@@ -48,7 +48,7 @@ test('pintar: cada papel tem o seu codigo e fecha com reset', () => {
   assert.equal(pintar('erro', 'x', true), sgr('31', 'x'));
   assert.equal(pintar('aviso', 'x', true), sgr('33', 'x'));
   assert.equal(pintar('id', 'x', true), sgr('36', 'x'));
-  assert.equal(pintar('suave', 'x', true), sgr('90', 'x'));
+  assert.equal(pintar('suave', 'x', true), sgr('37', 'x'));
   assert.equal(pintar('forte', 'x', true), sgr('1', 'x'));
 });
 
@@ -88,25 +88,25 @@ test('colorirSaida: linhas do pre-despacho (nivel, codigo e veredito)', () => {
 });
 
 test('colorirSaida: veredito do rodar', () => {
-  assert.equal(colorirSaida('Veredito: APROVADO', true), `${sgr('90', 'Veredito:')} ${sgr('32;1', 'APROVADO')}`);
-  assert.equal(colorirSaida('Veredito: REPROVADO', true), `${sgr('90', 'Veredito:')} ${sgr('31;1', 'REPROVADO')}`);
-  assert.equal(colorirSaida('Veredito: FALHOU', true), `${sgr('90', 'Veredito:')} ${sgr('31;1', 'FALHOU')}`);
-  assert.equal(colorirSaida('Veredito: INCONCLUSIVO', true), `${sgr('90', 'Veredito:')} ${sgr('33;1', 'INCONCLUSIVO')}`);
+  assert.equal(colorirSaida('Veredito: APROVADO', true), `${sgr('1;37', 'Veredito:')} ${sgr('32;1', 'APROVADO')}`);
+  assert.equal(colorirSaida('Veredito: REPROVADO', true), `${sgr('1;37', 'Veredito:')} ${sgr('31;1', 'REPROVADO')}`);
+  assert.equal(colorirSaida('Veredito: FALHOU', true), `${sgr('1;37', 'Veredito:')} ${sgr('31;1', 'FALHOU')}`);
+  assert.equal(colorirSaida('Veredito: INCONCLUSIVO', true), `${sgr('1;37', 'Veredito:')} ${sgr('33;1', 'INCONCLUSIVO')}`);
 });
 
 test('colorirSaida: FALHA, AVISO sem codigo e rotulos do resumo', () => {
   assert.equal(colorirSaida('FALHA CONTRATO_AUSENTE contrato nao encontrado: x', true), `${sgr('31;1', 'FALHA')} ${sgr('31', 'CONTRATO_AUSENTE')} contrato nao encontrado: x`);
   assert.equal(colorirSaida('AVISO trace falhou (1)', true), `${sgr('33', 'AVISO')} trace falhou (1)`);
-  assert.equal(colorirSaida('Tarefa:       v1-infra-19-cores', true), `${sgr('90', 'Tarefa:')}       ${sgr('36', 'v1-infra-19-cores')}`);
-  assert.equal(colorirSaida('Gate:         copia confiavel 23a2c34', true), `${sgr('90', 'Gate:')}         copia confiavel 23a2c34`);
+  assert.equal(colorirSaida('Tarefa:       v1-infra-19-cores', true), `${sgr('1;37', 'Tarefa:')}       ${sgr('36', 'v1-infra-19-cores')}`);
+  assert.equal(colorirSaida('Gate:         copia confiavel 23a2c34', true), `${sgr('1;37', 'Gate:')}         ${sgr('36', 'copia confiavel 23a2c34')}`);
 });
 
 test('colorirSaida: acoes do atualizar-base', () => {
   assert.equal(colorirSaida('atualizada v1-e2-08 ', true), `${sgr('32', 'atualizada')} ${sgr('36', 'v1-e2-08')} `);
   assert.equal(colorirSaida('atualizaria v1-e2-08', true), `${sgr('32', 'atualizaria')} ${sgr('36', 'v1-e2-08')}`);
   assert.equal(colorirSaida('mantida v1-e2-06b apps/a.ts', true), `${sgr('33', 'mantida')} ${sgr('36', 'v1-e2-06b')} apps/a.ts`);
-  assert.equal(colorirSaida('em_dia v1-x', true), `${sgr('90', 'em_dia')} ${sgr('36', 'v1-x')}`);
-  assert.equal(colorirSaida('ignorada v1-x', true), `${sgr('90', 'ignorada')} ${sgr('36', 'v1-x')}`);
+  assert.equal(colorirSaida('em_dia v1-x', true), `${sgr('37', 'em_dia')} ${sgr('36', 'v1-x')}`);
+  assert.equal(colorirSaida('ignorada v1-x', true), `${sgr('37', 'ignorada')} ${sgr('36', 'v1-x')}`);
 });
 
 test('colorirSaida: linha desconhecida, vazia e a pergunta do ENTER ficam intactas', () => {

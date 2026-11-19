@@ -4,7 +4,8 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { lerContrato, ContratoErro } from './lib/contrato.mjs';
-import { modo, pintar, colorirSaida } from './lib/cor.mjs';
+import { StringDecoder } from 'node:string_decoder';
+import { modo, pintar, colorirSaida, filtroLinhas } from './lib/cor.mjs';
 import { RodarErro, parseId, caminhosPadrao, lerCommitVigente, caminhoGate, resumoAntes, resumoFinal, motivoDe, LEIA_ME, ARQUIVOS_GUARDADOS, caminhosRegistro, lerPct, pastaLivre } from './lib/rodar.mjs';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
@@ -53,13 +54,22 @@ const pedeEnter = async () => (await proximaLinha()) !== null;
 const despachar = (args) =>
   new Promise((resolve, reject) => {
     // RODAR_DISPATCH_TESTE: gancho so de teste, troca o dispatch.mjs por um falso
-    const filho = spawn(process.execPath, [process.env.RODAR_DISPATCH_TESTE ?? path.join(aqui, 'dispatch.mjs'), ...args], { stdio: ['inherit', 'inherit', 'pipe'] });
+    const filho = spawn(process.execPath, [process.env.RODAR_DISPATCH_TESTE ?? path.join(aqui, 'dispatch.mjs'), ...args], { stdio: ['inherit', 'pipe', 'pipe'] });
     const pedacos = [];
-    // o stderr continua aparecendo no terminal byte a byte; aqui so guardamos uma copia
-    filho.stderr.on('data', (p) => {
-      pedacos.push(p);
-      process.stderr.write(p);
-    });
+    // sem cor o repasse e byte a byte; com cor sai por linha completa. So o stderr guarda copia (crua, sem cor).
+    const repassa = (fluxo, destino, cor, guarda) => {
+      const f = filtroLinhas(cor);
+      const dec = new StringDecoder('utf8');
+      fluxo.on('data', (p) => {
+        if (guarda) pedacos.push(p);
+        destino.write(cor ? f.empurrar(dec.write(p)) : p);
+      });
+      fluxo.on('end', () => {
+        if (cor) destino.write(f.empurrar(dec.end()) + f.terminar());
+      });
+    };
+    repassa(filho.stderr, process.stderr, modoErr().cor, true);
+    repassa(filho.stdout, process.stdout, modoOut().cor, false);
     filho.on('error', reject);
     filho.on('close', (c) => resolve({ codigo: c ?? 1, stderr: Buffer.concat(pedacos).toString('utf8') }));
   });
