@@ -5,6 +5,7 @@ import path from 'node:path';
 import { lerJson } from './lib/json.mjs';
 import { lerAceites, sha256Texto } from './lib/aceite.mjs';
 import { validar } from './lib/schema.mjs';
+import { normalizarCriterios } from './lib/criterios.mjs';
 import { lerContrato, ContratoErro } from './lib/contrato.mjs';
 import { adaptador } from './lib/harness/index.mjs';
 import { TOKENS_STATS } from './lib/harness/opencode.mjs';
@@ -199,7 +200,7 @@ const retratoStats = async ({ arquivo, cwd }) => {
   }
 };
 
-const rodar = async ({ plano, harness, comando, exec, resolvido, timeout, schemaRelatorio, falso, repo, hook, gate, aceite }) => {
+const rodar = async ({ plano, harness, comando, exec, resolvido, timeout, schemaRelatorio, falso, repo, hook, gate, aceite, criterios }) => {
   const pista = plano.pista.caminho;
   const a = plano.arquivosDespacho;
   const reportPista = path.join(pista, '.agent', 'report.json');
@@ -261,8 +262,16 @@ const rodar = async ({ plano, harness, comando, exec, resolvido, timeout, schema
     throw falha('RELATORIO_INVALIDO', 'relatorio fora do schema', 1, imprimeErros(erros));
   }
   meta.validacao = 'ok';
+  const norm = normalizarCriterios(relatorio.itens, criterios);
+  const trocou = norm.alterados.length > 0;
+  if (trocou) {
+    writeFileSync(path.join(plano.despachoDir, 'relatorio-original-do-worker.json'), JSON.stringify(relatorio, null, 2));
+    relatorio = { ...relatorio, itens: norm.itens };
+    meta.avisos.push('CRITERIOS_NORMALIZADOS');
+    meta.criterios_normalizados = norm.alterados;
+  }
   writeFileSync(a.relatorio, JSON.stringify(relatorio, null, 2));
-  if (doStdout) writeFileSync(reportPista, JSON.stringify(relatorio, null, 2));
+  if (doStdout || trocou) writeFileSync(reportPista, JSON.stringify(relatorio, null, 2));
   grava();
   if (gate) return rodarGate({ plano, gate, meta, grava, falha });
   return `OK ${plano.id} relatorio valido em ${a.relatorio}`;
@@ -352,7 +361,7 @@ const principal = async (argv) => {
     const hookMeta = hook.ligado ? gravarHook({ plano, contrato, repo }) : null;
     copyFileSync(schemaRelatorio, a.schema);
     if (gate) gate.sha256 = createHash('sha256').update(readFileSync(gate.caminho)).digest('hex');
-    return await rodar({ plano, harness, comando, exec, resolvido, timeout: o.timeout ?? contrato.limites.minutos * 60000, schemaRelatorio, falso: Boolean(o['harness-falso']), repo, hook: hookMeta, gate, aceite });
+    return await rodar({ plano, harness, comando, exec, resolvido, timeout: o.timeout ?? contrato.limites.minutos * 60000, schemaRelatorio, falso: Boolean(o['harness-falso']), repo, hook: hookMeta, gate, aceite, criterios: contrato.criterios });
   } finally {
     soltarSaida();
     trava.liberar();
