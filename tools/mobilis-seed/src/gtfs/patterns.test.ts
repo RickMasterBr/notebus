@@ -136,3 +136,18 @@ describe("itinerário e alinhamento", () => {
     expect(alignToItinerary(["A", "B"], ["B", "A"])).toBeNull();
   });
 });
+
+describe("distances (ideia 310)", () => {
+  const withDist = (d: (number | null)[]) => {
+    const f = feedOf({ t1: FULL });
+    f.horarios = f.horarios.map((h, i) => ({ ...h, distancia: d[i] }));
+    return f;
+  };
+  it("lê a distância de cada posição da viagem da maior variante", () => {
+    expect(analyzeRoute(withDist([0, 5, 10, 15, 20]), "R1").distances).toEqual([0, 5, 10, 15, 20]);
+  });
+  it("sem campo ou com lacuna vira null", () => {
+    expect(analyzeRoute(feedOf({ t1: FULL }), "R1").distances).toEqual([null, null, null, null, null]);
+    expect(analyzeRoute(withDist([0, 5, null, 15, 20]), "R1").distances[2]).toBeNull();
+  });
+});

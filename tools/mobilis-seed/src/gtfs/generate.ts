@@ -115,6 +115,8 @@ export function generateSeed(feed: GtfsFeed, config: NetworkConfig, cutoff: stri
     seed.timetables.push({ ...k(`mobilis/${cutoff}/timetable/${p.code}`), patternId: pattern.id, validFrom: cutoff, validTo: null });
     const v1 = checkPatternPositions(route.itinerary.map((_, i) => i + 1));
     if (v1) errors.push(issue("INVARIANTE_POSICAO", `${p.code}: ${v1}`, [p.code]));
+    const hasDist = route.distances.length > 0 && route.distances.every((d) => d !== null);
+    if (!hasDist) warnings.push(issue("DISTANCIA_AUSENTE", "percurso sem distância em alguma paragem do feed: sem distM", [p.code]));
     route.itinerary.forEach((paradaId, i) => {
       const pos = i + 1;
       const stop = resolveStop(paradaId);
@@ -127,6 +129,7 @@ export function generateSeed(feed: GtfsFeed, config: NetworkConfig, cutoff: stri
         stopId: stop.id,
         isTimepoint,
         timepointLabel: isTimepoint ? stop.name : null,
+        ...(hasDist ? { distM: Math.round(route.distances[i]!) } : {}),
       });
     });
 

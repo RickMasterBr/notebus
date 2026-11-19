@@ -127,7 +127,22 @@ test('C1b gtfs: stop_name sai aparado em nome', () => {
 
 test('C1b gtfs: os campos de antes seguem iguais', () => {
   const feed = lerFeed(montarFeed());
-  assert.deepEqual(feed.horarios, [{ viagem: 'T1', parada: 'P1', sequencia: 1, hora: '08:00:00', controle: true }]);
+  assert.deepEqual(feed.horarios, [{ viagem: 'T1', parada: 'P1', sequencia: 1, hora: '08:00:00', controle: true, distancia: null }]);
   assert.deepEqual(feed.paradas, [{ id: 'P1', codigo: '100', nome: '', lat: 39.7436, lon: -8.8071 }]);
   assert.deepEqual(feed.viagens, [{ id: 'T1', rota: 'R1', servico: 'U1', direcao: '0' }]);
+});
+
+test('C1c gtfs: shape_dist_traveled vira distancia em metros; celula vazia vira null', () => {
+  const pasta = montarFeed({
+    'stop_times.txt':
+      'trip_id,arrival_time,departure_time,stop_id,stop_sequence,shape_dist_traveled\nT1,08:00:00,08:00:00,P1,1,0.00\nT1,08:05:00,08:05:00,P2,2,670.55\nT1,08:10:00,08:10:00,P3,3,\n',
+  });
+  assert.deepEqual(
+    lerFeed(pasta).horarios.map((h) => h.distancia),
+    [0, 670.55, null],
+  );
+});
+
+test('C1c gtfs: sem a coluna shape_dist_traveled a distancia e null', () => {
+  assert.equal(lerFeed(montarFeed()).horarios[0].distancia, null);
 });

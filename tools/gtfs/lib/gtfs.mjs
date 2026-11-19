@@ -127,6 +127,8 @@ export const lerFeed = (pasta) => {
       hora: texto(s.departure_time) || texto(s.arrival_time),
       // timepoint vazio vale 1 no GTFS (horario exato); so "0" e ponto sem controle
       controle: texto(s.timepoint).trim() !== '0',
+      // shape_dist_traveled em metros; null se a coluna falta ou a celula esta vazia
+      distancia: Number.isFinite(numero(s.shape_dist_traveled)) ? numero(s.shape_dist_traveled) : null,
     })),
     paradas: conteudo['stops.txt'].map((s) => ({
       id: texto(s.stop_id),

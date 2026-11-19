@@ -13,6 +13,8 @@ export interface RouteTrip {
 export interface RouteAnalysis {
   /** `id` das paragens do feed, na ordem do itinerário (posição = índice + 1). */
   itinerary: string[];
+  /** Distância (m) de cada posição do itinerário, lida da viagem da maior variante; `null` onde o feed não traz. */
+  distances: (number | null)[];
   trips: RouteTrip[];
   /** Posições (1…n) onde alguma viagem aceita tem controle. */
   timepoints: Set<number>;
@@ -41,7 +43,7 @@ export function alignToItinerary(itinerary: readonly string[], stops: readonly s
 const warn = (code: string, message: string, items: string[]): Warning => ({ code, message, items });
 
 export function analyzeRoute(feed: GtfsFeed, routeId: string): RouteAnalysis {
-  const out: RouteAnalysis = { itinerary: [], trips: [], timepoints: new Set(), errors: [], warnings: [] };
+  const out: RouteAnalysis = { itinerary: [], distances: [], trips: [], timepoints: new Set(), errors: [], warnings: [] };
   const trips = feed.viagens.filter((v) => v.rota === routeId);
   const ids = new Set(trips.map((v) => v.id));
   const byTrip = new Map<string, GtfsFeed["horarios"]>();
@@ -59,7 +61,9 @@ export function analyzeRoute(feed: GtfsFeed, routeId: string): RouteAnalysis {
     out.errors.push(warn("ITINERARIO_EMPATADO", `rota ${routeId}: ${candidates.size} sequências com ${longest} paragens`, [routeId]));
     return out;
   }
-  out.itinerary = sequences.find((s) => s.stops.length === longest)!.stops;
+  const longestTrip = sequences.find((s) => s.stops.length === longest)!;
+  out.itinerary = longestTrip.stops;
+  out.distances = byTrip.get(longestTrip.trip.id)!.map((h) => (typeof h.distancia === "number" && Number.isFinite(h.distancia) ? h.distancia : null));
 
   const notAligned: string[] = [];
   const noControl: string[] = [];

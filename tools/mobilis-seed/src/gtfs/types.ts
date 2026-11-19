@@ -8,7 +8,7 @@ export interface GtfsFeed {
   info: { versao: string; inicio: string; fim: string } | null;
   rotas: { id: string; nomeCurto: string }[];
   viagens: { id: string; rota: string; servico: string; direcao: string }[];
-  horarios: { viagem: string; parada: string; sequencia: number; hora: string; controle: boolean }[];
+  horarios: { viagem: string; parada: string; sequencia: number; hora: string; controle: boolean; distancia?: number | null }[];
   paradas: { id: string; codigo: string; nome: string; lat: number; lon: number }[];
   /** `dias`: 7 flags "0"/"1", de segunda a domingo. */
   calendario: { servico: string; dias: string[]; inicio: string; fim: string }[];

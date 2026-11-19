@@ -43,6 +43,8 @@ export interface SeedFile {
     stopId: string;
     isTimepoint: boolean;
     timepointLabel: string | null;
+    /** Formato 2: distância (m inteiros) desde o início do percurso; em todas as paragens do percurso ou em nenhuma. */
+    distM?: number;
   }[];
   timetables: { id: string; key: string; patternId: string; validFrom: string; validTo: null }[];
   trips: {
@@ -152,6 +154,9 @@ export function parseSeedFile(value: unknown): SeedFile {
         problems.push(`timetables[${i}]: validFrom AAAA-MM-DD e validTo nulo`);
       }
       if (list === "stops") problems.push(...checkStopCoords(row, i, v2));
+      if (list === "patternStops" && row.distM !== undefined && !(v2 && Number.isInteger(row.distM) && (row.distM as number) >= 0)) {
+        problems.push(`patternStops[${i}].distM: inteiro >= 0, só no formato 2`);
+      }
       if (list === "trips") {
         problems.push(...checkTripDateLists(row, i, v2));
         const days = row.dayTypes;
@@ -168,10 +173,27 @@ export function parseSeedFile(value: unknown): SeedFile {
   }
   if (problems.length === 0) {
     const seed = value as unknown as SeedFile;
-    problems.push(...checkReferences(seed), ...checkIds(seed), ...checkHolidays(seed.holidays ?? []), ...checkTripDates(seed));
+    problems.push(...checkReferences(seed), ...checkDistM(seed), ...checkIds(seed), ...checkHolidays(seed.holidays ?? []), ...checkTripDates(seed));
   }
   if (problems.length > 0) throw new SeedFormatError(problems);
   return value as unknown as SeedFile;
+}
+
+/** `distM` por percurso: em todas as paragens ou em nenhuma, e não decrescente ao longo das posições. */
+function checkDistM(seed: SeedFile): string[] {
+  const byPattern = new Map<string, SeedFile["patternStops"]>();
+  for (const ps of seed.patternStops) byPattern.set(ps.patternId, [...(byPattern.get(ps.patternId) ?? []), ps]);
+  const errors: string[] = [];
+  for (const [patternId, rows] of byPattern) {
+    const withDist = rows.filter((r) => r.distM !== undefined).length;
+    if (withDist === 0) continue;
+    if (withDist !== rows.length) errors.push(`percurso ${patternId}: distM em todas as paragens ou em nenhuma`);
+    const sorted = [...rows].sort((a, b) => a.position - b.position);
+    if (sorted.some((r, i) => i > 0 && r.distM !== undefined && sorted[i - 1]!.distM !== undefined && r.distM < sorted[i - 1]!.distM!)) {
+      errors.push(`percurso ${patternId}: distM não pode diminuir ao longo das posições`);
+    }
+  }
+  return errors;
 }
 
 /** `lat`/`lon` dos pontos (formato 2): os dois ou nenhum, finitos e em faixa; no formato 1 nenhum dos dois. */
