@@ -20,6 +20,8 @@ export interface DeparturePayload {
   arriveTime: string;
   /** O lugar de destino da opção (o toque no corpo abre a TL-04 dele). */
   placeId: string;
+  /** A posição da descida da opção no percurso (D-393); avisos agendados antes do campo não o trazem. */
+  alightPosition?: number | null;
   test: boolean;
 }
 
@@ -51,6 +53,7 @@ export function readDeparture(data: NotificationData): DeparturePayload | null {
     busTime,
     arriveTime,
     placeId: text(data.placeId) ?? "",
+    alightPosition: typeof data.alightPosition === "number" ? data.alightPosition : null,
     test: data.test === true,
   };
 }

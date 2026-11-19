@@ -86,6 +86,7 @@ export function createScheduler(deps: SchedulerDeps) {
       busTime: params.time,
       arriveTime: params.arriveTime,
       placeId: meta.placeId,
+      alightPosition: meta.alightPosition,
       test: false,
     };
     return { id, at: d.leaveAt, ...departureText(payload, { renew: d.renewHint }), categoryId: DEPARTURE_CATEGORY, data: departureData(payload) };
