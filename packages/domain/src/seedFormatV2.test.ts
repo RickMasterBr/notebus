@@ -42,6 +42,10 @@ describe("formato 2 do arquivo", () => {
     expect(parseSeedFile(s).trips[0]!.notOn).toEqual(["2026-12-25"]);
   });
 
+  it("arquivo v2 sem distM segue válido (compatibilidade, ideia 310)", () => {
+    expect(parseSeedFile(seed()).patternStops[0]!.distM).toBeUndefined();
+  });
+
   it("formato 1 simples segue aceito; 0 e 3 são recusados", () => {
     expect(parseSeedFile(seed({ version: 1 })).formatVersion).toBe(1);
     refused(seed({ version: 0 }));

@@ -235,3 +235,25 @@ describe("generateSeed: desempate de chaves e bordas das exceções", () => {
     expect(trip.alsoOn).toEqual(expect.arrayContaining(["2026-11-01", "2027-01-31"]));
   });
 });
+
+describe("generateSeed: distM (ideia 310)", () => {
+  const withDist = (d: (number | null)[]) => {
+    const f = feed();
+    f.horarios = f.horarios.map((h) => (h.viagem === "t1" ? { ...h, distancia: d[h.sequencia - 1] ?? null } : h));
+    return f;
+  };
+  it("feed sem a coluna: sem distM e com aviso", () => {
+    const r = ok(generateSeed(feed(), config(), CUT));
+    expect(r.seed.patternStops.every((p) => p.distM === undefined)).toBe(true);
+    expect(r.warnings.find((w) => w.code === "DISTANCIA_AUSENTE")?.items).toEqual(["L1-s1"]);
+  });
+  it("feed com distância completa: distM arredondado e sem aviso", () => {
+    const r = ok(generateSeed(withDist([0, 10.4, 20.5, 30, 40.6]), config(), CUT));
+    expect(r.seed.patternStops.map((p) => p.distM)).toEqual([0, 10, 21, 30, 41]);
+    expect(r.warnings.some((w) => w.code === "DISTANCIA_AUSENTE")).toBe(false);
+  });
+  it("lacuna: nenhum distM no percurso", () => {
+    const r = ok(generateSeed(withDist([0, 10, null, 30, 40]), config(), CUT));
+    expect(r.seed.patternStops.every((p) => p.distM === undefined)).toBe(true);
+  });
+});
