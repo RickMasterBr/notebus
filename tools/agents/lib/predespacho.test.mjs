@@ -105,16 +105,17 @@ test('SUITE_INTEIRA: ** e a pasta inteira falham; com manual vira AVISO; arquivo
   limpa(amb);
 });
 
-test('TRAVA_CHEIA: 2 ativos passam, 3 falham (maximo 3); GATE_OCUPADO e so AVISO', () => {
+test('TRAVA_CHEIA: 3 ativos passam, 4 falham (maximo 4); GATE_OCUPADO e so AVISO', () => {
   const amb = ambiente();
   escreve(amb);
-  adquirir({ raiz: amb.raiz, id: 'a', minutos: 5, max: 3, agora: AGORA });
-  adquirir({ raiz: amb.raiz, id: 'b', minutos: 5, max: 3, agora: AGORA });
+  adquirir({ raiz: amb.raiz, id: 'a', minutos: 5, max: 4, agora: AGORA });
+  adquirir({ raiz: amb.raiz, id: 'b', minutos: 5, max: 4, agora: AGORA });
+  adquirir({ raiz: amb.raiz, id: 'c', minutos: 5, max: 4, agora: AGORA });
   assert.deepEqual(nivel(rodar(amb), 'TRAVA_CHEIA'), ['OK']);
-  adquirir({ raiz: amb.raiz, id: 'c', minutos: 5, max: 3, agora: AGORA });
+  adquirir({ raiz: amb.raiz, id: 'd', minutos: 5, max: 4, agora: AGORA });
   const linhas = rodar(amb);
   assert.deepEqual(nivel(linhas, 'TRAVA_CHEIA'), ['FALTA']);
-  assert.match(linhas.find((l) => l.codigo === 'TRAVA_CHEIA').texto, /3 despachos ativos \(maximo 3\)/);
+  assert.match(linhas.find((l) => l.codigo === 'TRAVA_CHEIA').texto, /4 despachos ativos \(maximo 4\)/);
   assert.deepEqual(nivel(linhas, 'GATE_OCUPADO'), ['OK']);
   adquirir({ raiz: amb.raiz, id: 'g', minutos: 5, max: 1, agora: AGORA, pasta: '_trava-gate' });
   assert.deepEqual(nivel(rodar(amb), 'GATE_OCUPADO'), ['AVISO']);
