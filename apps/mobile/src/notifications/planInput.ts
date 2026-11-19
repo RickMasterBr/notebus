@@ -20,6 +20,8 @@ export interface AlarmOptionMeta {
   lineId: string;
   /** O lugar de destino do trajeto da opção. */
   placeId: string;
+  /** A posição da descida da opção no percurso do dia (D-393); `null` quando não há. */
+  alightPosition: number | null;
 }
 
 export interface AlarmPlanContext {
@@ -56,7 +58,7 @@ export async function alarmPlanInput(db: AnyDb, schedule: ScheduleSnapshot, now:
       const stopName = stopId === undefined ? undefined : schedule.stopNames.get(stopId);
       if (!lineCode || !lineId || !stopId || !stopName) continue;
       alarmOptions.push({ ...bus, lineCode, boardStopName: stopName });
-      meta.set(bus.id, { stopId, lineId, placeId: r.destinationPlaceId });
+      meta.set(bus.id, { stopId, lineId, placeId: r.destinationPlaceId, alightPosition: bus.alightPosition ?? null });
     }
   }
 

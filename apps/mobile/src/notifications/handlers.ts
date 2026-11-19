@@ -11,6 +11,7 @@ import { formatServiceMinute, lisbonWallClock, snoozePlan } from "@notebus/domai
 import { eq } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import type { BoardToken } from "../data/registro";
+import { writeTripAlightChoice } from "../data/tripAlightChoice";
 import type { AlarmEventRow } from "../db/alarms";
 import { sharedAlarms } from "../db/alarms";
 import { observation } from "../db/schema";
@@ -139,6 +140,12 @@ export function createResponseHandler(deps: HandlerDeps) {
         return deps.log("o embarque não foi gravado", error);
       }
       await mark("boarded").catch((error) => deps.log("o evento não foi marcado", error));
+      // A descida da opção já vem escolhida (D-393); a escolha é guardada depois do fato e nunca desfaz o embarque.
+      if (typeof p.alightPosition === "number") {
+        await writeTripAlightChoice(db, { rideId: token.rideId, position: p.alightPosition }, at).catch((error) =>
+          deps.log("a descida da opção não foi guardada", error),
+        );
+      }
       await postConfirmation(p, token, at);
       await deps.reschedule(db);
     } else if (response.actionId === ACTION_SNOOZE) {
