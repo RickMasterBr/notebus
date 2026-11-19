@@ -60,8 +60,12 @@ export function RouteStopRow({
         style={[
           styles.circle,
           highlighted
-            ? { backgroundColor: lineColor }
-            : { borderWidth: 2, borderColor: lineColor },
+            ? { backgroundColor: lineColor, borderWidth: 3, borderColor: lineColor }
+            : {
+                backgroundColor: colors.surface,
+                borderWidth: 3,
+                borderColor: lineColor,
+              },
         ]}
       />
     </View>
@@ -141,7 +145,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: space.sm,
-    paddingVertical: space.sm,
     gap: space.sm,
   },
   rowBorderDefault: {
@@ -159,21 +162,22 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     bottom: "50%",
-    width: 2,
+    width: 4,
   },
   timelineTrackBottom: {
     position: "absolute",
     top: "50%",
     bottom: 0,
-    width: 2,
+    width: 4,
   },
   circle: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
   },
   middleCol: {
     flex: 1,
+    paddingVertical: space.sm,
     gap: space.xs,
   },
   nameRow: {
