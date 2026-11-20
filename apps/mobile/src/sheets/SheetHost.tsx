@@ -2,7 +2,6 @@
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { AheadSheet } from "./AheadSheet";
-import { AlightSheet } from "./AlightSheet";
 import { BackupImportSheet } from "./BackupImportSheet";
 import { BoardSheet } from "./BoardSheet";
 import { TripScreen } from "./TripScreen";
@@ -91,8 +90,6 @@ export function StackedSheetContent({ entry }: { entry: SheetEntry }) {
       return <SearchSheet id={entry.id} pick={entry.pick === true} />;
     case "board":
       return <BoardSheet id={entry.id} stopId={entry.stopId} />;
-    case "alight":
-      return <AlightSheet id={entry.id} />;
     case "trip":
       return <TripScreen id={entry.id} />;
     case "stop":
