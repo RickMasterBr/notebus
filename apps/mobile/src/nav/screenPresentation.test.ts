@@ -10,7 +10,6 @@ const TODOS: Record<SheetKind, "modal" | "card"> = {
   ahead: "card",
   why: "card",
   board: "card",
-  alight: "card",
   trip: "modal",
   settings: "card",
   clockPicker: "card",
@@ -52,7 +51,7 @@ describe("presentationOf: modal ou cartão (D-392)", () => {
     expect(presentationOf("records")).toBe("card");
   });
 
-  it("só trip e alarmIntro são modal entre os 34 tipos de SheetKind", () => {
+  it("só trip e alarmIntro são modal entre os 33 tipos de SheetKind", () => {
     for (const [kind, expected] of Object.entries(TODOS)) {
       expect(presentationOf(kind as SheetKind), kind).toBe(expected);
     }

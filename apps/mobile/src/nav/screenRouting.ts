@@ -14,7 +14,6 @@ export const DESTINO: Record<SheetKind, Destino> = {
   goto: "folha",
   declare: "folha",
   trip: "tela",
-  alight: "folha",
   records: "tela",
   record: "tela",
   verify: "tela",

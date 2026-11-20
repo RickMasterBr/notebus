@@ -7,13 +7,13 @@ const TELAS: SheetKind[] = [
   "clockPicker", "alarms", "repeat", "alarmIntro", "network", "stopEdit", "places", "place", "route", "option", "alightPicker",
   "recordTrip", "pendingAll", "lineNew", "trip",
 ];
-const FOLHAS: SheetKind[] = ["search", "stop", "lineDetail", "ahead", "why", "board", "goto", "declare", "alight", "home"];
+const FOLHAS: SheetKind[] = ["search", "stop", "lineDetail", "ahead", "why", "board", "goto", "declare", "home"];
 
-describe("screenRouting: os 34 tipos de SheetKind", () => {
-  it("a tabela cobre exatamente 34 tipos (24 telas, 10 folhas com a base)", () => {
-    expect(Object.keys(DESTINO)).toHaveLength(34);
+describe("screenRouting: os 33 tipos de SheetKind", () => {
+  it("a tabela cobre exatamente 33 tipos (24 telas, 9 folhas com a base)", () => {
+    expect(Object.keys(DESTINO)).toHaveLength(33);
     expect(TELAS).toHaveLength(24);
-    expect(FOLHAS).toHaveLength(10);
+    expect(FOLHAS).toHaveLength(9);
   });
   it.each(TELAS)("%s é tela", (kind) => expect(DESTINO[kind]).toBe("tela"));
   it.each(FOLHAS)("%s é folha", (kind) => expect(DESTINO[kind]).toBe("folha"));

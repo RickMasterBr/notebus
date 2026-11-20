@@ -237,8 +237,6 @@ describe("5e, tarefa 4: a sequência da gaveta presa (home > stop > ahead > sett
     let s = run(stop("a"), { type: "push", sheet: { kind: "board", stopId: "a" } });
     expect(activeSheet(s)).toMatchObject({ kind: "board", stopId: "a" });
     expect(covered(s)).toEqual(["home", "stop"]);
-    s = run({ type: "push", sheet: { kind: "alight" } });
-    expect(kinds(s)).toEqual(["home", "alight"]);
     s = run({ type: "push", sheet: { kind: "trip" } });
     expect(kinds(s)).toEqual(["home", "trip"]);
   });
