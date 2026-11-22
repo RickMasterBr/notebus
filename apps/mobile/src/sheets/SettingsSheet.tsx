@@ -92,6 +92,9 @@ import { useKeyboardHeight } from "./useKeyboardHeight";
 import { useOptimisticSwitch } from "../ui/useOptimisticSwitch";
 import { DIAG_SCROLL, recordDiagEvent } from "./diagScroll";
 import { pressedStyle } from "../ui/pressed";
+import { parseRoteiro } from "../roteiro/roteiro";
+import { ROTEIRO_DA_BUILD } from "../roteiro/roteiroDaBuild";
+import { RoteiroModal } from "../roteiro/RoteiroModal";
 
 const VERSION_TEXT = `${appJson.expo.version} (${process.env.EXPO_PUBLIC_BUILD_SHA ?? t("settings.about.build_unknown")})`;
 
@@ -122,6 +125,7 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
   const [handleHeight, setHandleHeight] = useState(0);
 
   const keyboardHeight = useKeyboardHeight();
+  const [roteiroOpen, setRoteiroOpen] = useState(false);
   const handleBack = useCallback(() => dispatch({ type: "close", id }), [dispatch, id]);
 
   const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
@@ -353,6 +357,7 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
   const hasName = Boolean(normalizeUserName(draftName));
 
   return (
+    <>
       <HeightContext.Provider value={setHandleHeight}>
         <StackedSheet id={id} detents={DETENTS}>
           <View style={{ height: scrollAreaHeight, overflow: "hidden" }}>
@@ -520,7 +525,15 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
                         onPress={() =>
                           counter.tap(realNow()) && dispatch({ type: "push", sheet: { kind: "clockPicker" } })
                         }
-                        style={({ pressed }) => [styles.indexRow, { minHeight: 56 }, pressedStyle(pressed)]}
+                        style={({ pressed }) => [
+                          styles.indexRow,
+                          { minHeight: 56 },
+                          parseRoteiro(ROTEIRO_DA_BUILD) !== null && {
+                            borderBottomWidth: StyleSheet.hairlineWidth,
+                            borderBottomColor: colors.divider,
+                          },
+                          pressedStyle(pressed),
+                        ]}
                       >
                         <Text style={[type.body, { color: colors.text, fontWeight: "500", flex: 1 }]}>
                           {t("settings.version")}
@@ -529,6 +542,13 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
                           {VERSION_TEXT}
                         </Text>
                       </Pressable>
+                      {parseRoteiro(ROTEIRO_DA_BUILD) !== null && (
+                        <SettingsIndexRow
+                          title={t("settings.roteiro.row")}
+                          borderBottom={false}
+                          onPress={() => setRoteiroOpen(true)}
+                        />
+                      )}
                     </View>
                   </View>
                 </>
@@ -911,6 +931,10 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
           </View>
         </StackedSheet>
       </HeightContext.Provider>
+      {parseRoteiro(ROTEIRO_DA_BUILD) !== null && (
+        <RoteiroModal visible={roteiroOpen} onClose={() => setRoteiroOpen(false)} />
+      )}
+    </>
   );
 }
 

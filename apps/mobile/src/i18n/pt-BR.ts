@@ -1039,6 +1039,28 @@ export const ptBR = {
   // V1-E2 (contrato v1-e2-06a-paragens-no-mapa, ideia 253, D-420)
   "stop.twin": "Do outro lado: {{direction}}", // provisório
   "stop.twin.a11y": "Abrir a paragem do outro lado, {{direction}}", // provisório
+  // V1-E2 (contrato v1-e2-34-roteiro-no-aparelho, ideia 313, D-456)
+  "settings.roteiro.row": "Roteiro desta build", // provisório
+  "roteiro.build_header": "Build {{build}} · {{etapa}}", // provisório
+  "roteiro.summary": "{{done}} de {{total}} feitos · {{failed}} falharam", // provisório
+  "roteiro.state.a_fazer": "A fazer", // provisório
+  "roteiro.state.passou": "Passou", // provisório
+  "roteiro.state.falhou": "Falhou", // provisório
+  "roteiro.state.nao_deu": "Não deu", // provisório
+  "roteiro.label.onde": "Onde", // provisório
+  "roteiro.label.fazer": "O que fazer", // provisório
+  "roteiro.label.esperado": "O que deve acontecer", // provisório
+  "roteiro.action.passou": "Passou", // provisório
+  "roteiro.action.falhou": "Falhou", // provisório
+  "roteiro.action.nao_deu": "Não deu para testar", // provisório
+  "roteiro.action.exportar": "Exportar resultado", // provisório
+  "roteiro.action.guardar": "Guardar", // provisório
+  "roteiro.close": "Fechar", // provisório
+  "roteiro.back": "Voltar", // provisório
+  "roteiro.falhou.prompt": "O que aconteceu?", // provisório
+  "roteiro.export.error": "Não consegui exportar o resultado. Os resultados continuam guardados.", // provisório
+  "roteiro.row.a11y": "{{id}}, {{state}}. {{task}}", // provisório
+  "roteiro.step.title": "Passo {{id}}", // provisório
 } as const;
 
 
