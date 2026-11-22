@@ -60,7 +60,7 @@ export async function importMobilis(db: ImportDb, json: unknown, options: Import
   const seed = parseSeedFile(json); // falha aqui = banco intocado
   const now = (options.now ?? Date.now)();
   const tables: ImportReport["tables"] = {};
-  const steps = 14;
+  const steps = 15;
   let step = 0;
 
   /** Grava as linhas que ainda não existem (pelo `id`, ou pelo `official_key`). Devolve quantas entraram. */
@@ -135,6 +135,9 @@ export async function importMobilis(db: ImportDb, json: unknown, options: Import
         const k = `${key}/date/${date}`;
         return [...common(officialId(k), k), t.id, date, kind];
       })));
+    // Distância desde o início do percurso (ideia 310); a gravada não é sobrescrita (INSERT OR IGNORE).
+    await insert("pattern_stop_dist", [...COMMON, "pattern_stop_id", "dist_m"],
+      seed.patternStops.flatMap((p) => (p.distM === undefined ? [] : [[...common(officialId(`${p.key}/dist`), `${p.key}/dist`), p.id, p.distM]])));
 
     await db.exec("COMMIT");
     return { tables, datasetId, newDataset: tables.dataset!.inserted === 1 };

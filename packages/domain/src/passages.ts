@@ -42,6 +42,8 @@ export interface TripData {
   firstPosition: number;
   lastPosition: number;
   stopTimes: StopTimeData[];
+  /** Posição para metros desde o início do percurso; só quando todas as paragens têm distância (ideia 310). */
+  stopDistances?: Record<number, number>;
 }
 
 // ─── Horário-base (§3.5, Fase 1 §4.1) ───────────────────────────────────────
@@ -78,7 +80,12 @@ export function baseTimeAt(trip: TripData, position: number): BaseTime | null {
   if (!before || !after) {
     throw new Error(`viagem ${trip.id}: posição ${position} sem horário antes e depois (caso fora da Fase 1 §4.1)`);
   }
-  const share = (position - before.position) / (after.position - before.position);
+  const d = trip.stopDistances;
+  const [dHere, dBefore, dAfter] = [d?.[position], d?.[before.position], d?.[after.position]];
+  const share =
+    dHere !== undefined && dBefore !== undefined && dAfter !== undefined && dAfter > dBefore
+      ? (dHere - dBefore) / (dAfter - dBefore)
+      : (position - before.position) / (after.position - before.position);
   return { position, minute: before.serviceMinute + (after.serviceMinute - before.serviceMinute) * share, kind: "interpolated" };
 }
 
