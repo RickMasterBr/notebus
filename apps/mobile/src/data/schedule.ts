@@ -11,7 +11,7 @@ import { INCLUDE_MUNICIPAL_KEY, MARGIN_KEY } from "../db/preferences";
 import { selectLive } from "../db/query";
 import { familyOfOfficialKey } from "./continuity";
 import {
-  dateOverride, dayType, holiday, line, pattern, patternStop, season, setting, stop, stopTime, timetable, trip, tripDate, tripDayType,
+  dateOverride, dayType, holiday, line, pattern, patternStop, patternStopDist, season, setting, stop, stopTime, timetable, trip, tripDate, tripDayType,
 } from "../db/schema";
 
 type AnyDb = BaseSQLiteDatabase<"sync" | "async", any, any>;
@@ -56,7 +56,7 @@ export function configWithMargin(margin: number | undefined): DomainConfig | und
 }
 
 export async function loadSchedule(db: AnyDb): Promise<ScheduleSnapshot> {
-  const [dayTypes, holidays, overrides, seasons, timetables, trips, tripDays, tripDates, stopTimes, patternStops, patterns, lines, stops, settings] =
+  const [dayTypes, holidays, overrides, seasons, timetables, trips, tripDays, tripDates, stopTimes, patternStops, patterns, lines, stops, settings, patternDists] =
     await Promise.all([
       selectLive(db, dayType),
       selectLive(db, holiday),
@@ -72,6 +72,7 @@ export async function loadSchedule(db: AnyDb): Promise<ScheduleSnapshot> {
       selectLive(db, line),
       selectLive(db, stop),
       selectLive(db, setting),
+      selectLive(db, patternStopDist),
     ]);
 
   const codeOf = new Map<string, DayTypeCode>();
@@ -101,16 +102,34 @@ export async function loadSchedule(db: AnyDb): Promise<ScheduleSnapshot> {
     timesByTrip.set(st.tripId, list);
   }
 
+  // Distância por posição, só de percurso com todas as paragens medidas (ideia 310).
+  const distOf = new Map(patternDists.map((d) => [d.patternStopId, d.distM]));
+  const distancesByPattern = new Map<string, Record<number, number>>();
+  const incomplete = new Set<string>();
+  for (const ps of patternStops) {
+    const m = distOf.get(ps.id);
+    if (m === undefined) {
+      incomplete.add(ps.patternId);
+      distancesByPattern.delete(ps.patternId);
+    } else if (!incomplete.has(ps.patternId)) {
+      const rec = distancesByPattern.get(ps.patternId) ?? {};
+      rec[ps.position] = m;
+      distancesByPattern.set(ps.patternId, rec);
+    }
+  }
+
   const tripData: TripData[] = [];
   for (const t of trips) {
     const patternId = patternOfTimetable.get(t.timetableId);
     if (patternId === undefined) continue;
+    const stopDistances = distancesByPattern.get(patternId);
     tripData.push({
       id: t.id,
       patternId,
       firstPosition: t.firstPosition,
       lastPosition: t.lastPosition,
       stopTimes: timesByTrip.get(t.id) ?? [],
+      ...(stopDistances ? { stopDistances } : {}),
     });
   }
 

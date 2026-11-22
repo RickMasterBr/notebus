@@ -176,6 +176,17 @@ export const tripDate = sqliteTable(
   (t) => [unique("trip_date_trip_date").on(t.tripId, t.date)],
 );
 
+/** Distância (m) de uma paragem do percurso desde o início dele (ideia 310). Oficial, fora do backup. */
+export const patternStopDist = sqliteTable(
+  "pattern_stop_dist",
+  {
+    ...officialCommon(),
+    patternStopId: text("pattern_stop_id").notNull(),
+    distM: integer("dist_m").notNull(),
+  },
+  (t) => [unique("pattern_stop_dist_pattern_stop").on(t.patternStopId)],
+);
+
 export const stopTime = sqliteTable("stop_time", {
   ...officialCommon(),
   tripId: text("trip_id").notNull(),
@@ -328,7 +339,7 @@ export const setting = sqliteTable("setting", {
 /** Todas as tabelas, na ordem do plano. */
 export const tables = {
   network, dataset, stop, line, pattern, patternStop,
-  dayType, holiday, dateOverride, season, timetable, trip, tripDayType, tripDate, stopTime, frequency, frequencyDayType,
+  dayType, holiday, dateOverride, season, timetable, trip, tripDayType, tripDate, patternStopDist, stopTime, frequency, frequencyDayType,
   observation, ride,
   place, walkTime, route, option, setting,
   departureAlarm, alarmEvent,

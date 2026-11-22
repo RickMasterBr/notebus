@@ -69,5 +69,11 @@ const v5 = [
   `INSERT INTO trip_date (id, created_at, updated_at, source, official_key, trip_id, date, kind) VALUES ('td', ${c}, 'official', 'exemplo/X1/ida/0810/date/2026-12-25', 'trip', '2026-12-25', 'not_on')`,
 ];
 
+/** Versão 6 (0005, ideia 310): as linhas da v5 mais a distância da paragem `ps-1` (`pattern_stop_dist`). */
+const v6 = [
+  ...v5,
+  `INSERT INTO pattern_stop_dist (id, created_at, updated_at, source, official_key, pattern_stop_id, dist_m) VALUES ('psd', ${c}, 'official', 'exemplo/X1/ida/pos-1/dist', 'ps-1', 0)`,
+];
+
 /** Fixture de cada versão, pelo número da versão (= quantas migrações reais rodaram). */
-export const fixtures: Record<number, readonly string[]> = { 1: v1, 2: v2, 3: v3, 4: v4, 5: v5 };
+export const fixtures: Record<number, readonly string[]> = { 1: v1, 2: v2, 3: v3, 4: v4, 5: v5, 6: v6 };
