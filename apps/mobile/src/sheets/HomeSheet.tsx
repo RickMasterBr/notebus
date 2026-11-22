@@ -261,6 +261,7 @@ export function HomeSheet() {
   // Com folha empilhada por cima, a de baixo sai da leitura do VoiceOver.
   const covered = state.stack.length > 1;
   const pill = useRef<View>(null);
+  const diagBoxRef = useRef<View>(null);
   const wasCovered = useRef(false);
   // D-141: o detent da abertura a frio é decidido uma vez, quando os recentes chegam (leitura local, curta). Até lá a
   // folha não é montada, para não abrir pequena e saltar para o médio; depois, fica onde o Rick a deixou.
@@ -283,6 +284,7 @@ export function HomeSheet() {
 
   const onChange = useCallback(
     (index: number) => {
+      if (DIAG_SCROLL) recordDiagEvent(`home onChange idx=${index}`);
       if (index < 0) return;
       // `selectionAsync` só quando o gesto encaixa num detent diferente (4.5 §2.6); a primeira leitura (abrir o app) não conta.
       const silent = skipHaptic.current;
@@ -371,6 +373,28 @@ export function HomeSheet() {
     };
   }, [covered, sheetTop, startIndex]);
 
+  // Diagnóstico do achado 13 (S-330): o que a Início faz depois de voltar a ficar descoberta; só com `diag`.
+  const diagVoltaRef = useRef(covered);
+  useEffect(() => {
+    if (!DIAG_SCROLL) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    if (diagVoltaRef.current && !covered) {
+      for (const ms of [200, 2000, 5000, 10000, 15000]) {
+        timers.push(
+          setTimeout(() => {
+            diagBoxRef.current?.measureInWindow((x, y, w, h) => {
+              if (DIAG_SCROLL) recordDiagEvent(`home volta${ms}ms pos=${Math.round(sheetTop.get())} idx=${lastIndex.current ?? "nulo"} box y=${Math.round(y)} h=${Math.round(h)}`);
+            });
+          }, ms),
+        );
+      }
+    }
+    diagVoltaRef.current = covered;
+    return () => {
+      timers.forEach(clearTimeout);
+    };
+  }, [covered, sheetTop]);
+
   if (startIndex === null) return null;
 
   return (
@@ -400,7 +424,7 @@ export function HomeSheet() {
         backgroundStyle={{ backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }}
       >
         {/* `View` comum, não `BottomSheetView`: ver `StackedSheet` (a lista perde a rolagem e o tamanho). */}
-        <View style={styles.content} collapsable={false}>
+        <View ref={diagBoxRef} style={styles.content} collapsable={false}>
           {cards.showAny ? (
             <View collapsable={false} onLayout={(e) => {
                 const measured = e.nativeEvent.layout.height;
