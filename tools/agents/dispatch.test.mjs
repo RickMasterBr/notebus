@@ -920,3 +920,65 @@ test('N4 destino que ja existe na base: FALHA ACEITE_NA_BASE, saida 2, trava lib
   assert.deepEqual(travas(amb), []);
   limpa(amb);
 });
+
+const mensagemComSaida = ({ harness = 'claude', stdout, stderr = '', codigo = 1 } = {}) => {
+  const amb = ambiente();
+  const f = path.join(amb.tmp, 'harness-saida.mjs');
+  writeFileSync(
+    f,
+    `process.stdout.write(${JSON.stringify(stdout)});` +
+      (stderr ? `process.stderr.write(${JSON.stringify(stderr)});` : '') +
+      `process.exit(${codigo});`,
+  );
+  const r = rodar(amb, contratoMd(amb, { harness }), ['--harness-falso', f], { usaFalso: null });
+  limpa(amb);
+  assert.equal(r.code, 1, r.out);
+  const linhas = r.out.trim().split(/\r?\n/);
+  const falhaLinha = linhas.find((l) => l.startsWith('FALHA SEM_RELATORIO '));
+  assert.ok(falhaLinha, r.out);
+  return falhaLinha.slice('FALHA SEM_RELATORIO '.length).trim();
+};
+
+test('SEM_RELATORIO: expoe lido.erro.mensagem em uma linha (ate 200) para erro do harness e omite nos codigos internos', () => {
+  // caso real 07/12 (login vencido no Claude Code) + multilinhas colapsadas numa linha so
+  assert.equal(
+    mensagemComSaida({
+      harness: 'claude',
+      stdout: JSON.stringify({ is_error: true, subtype: 'error_during_execution', result: 'this login reached its time limit\nrun claude login' }),
+    }),
+    'sem relatorio (saida 1; CLAUDE_ERRO: error_during_execution: this login reached its time limit run claude login; ENOENT)',
+  );
+
+  // trunca lido.erro.mensagem em 200 caracteres e mantem | stderr quando ambos existem
+  const longa = 'z'.repeat(260);
+  assert.equal(
+    mensagemComSaida({
+      harness: 'claude',
+      stdout: JSON.stringify({ is_error: true, result: longa }),
+      stderr: 'aviso no stderr\nstack',
+    }),
+    `sem relatorio (saida 1; CLAUDE_ERRO: ${'z'.repeat(200)}; ENOENT) | stderr: aviso no stderr`,
+  );
+
+  // CLAUDE_ERRO com mensagem vazia nao deixa dois-pontos solto
+  assert.equal(
+    mensagemComSaida({ harness: 'claude', stdout: JSON.stringify({ is_error: true }) }),
+    'sem relatorio (saida 1; CLAUDE_ERRO; ENOENT)',
+  );
+
+  // AGY_STATUS mostra qual foi o status retornado pelo agy
+  assert.equal(
+    mensagemComSaida({ harness: 'agy', stdout: JSON.stringify({ status: 'ERROR' }) }),
+    'sem relatorio (saida 1; AGY_STATUS: ERROR; ENOENT)',
+  );
+
+  // codigos internos do adaptador nao vazam texto boilerplate na mensagem
+  assert.equal(
+    mensagemComSaida({ harness: 'claude', stdout: JSON.stringify({ is_error: false, result: 'texto livre' }), codigo: 0 }),
+    'sem relatorio (saida 0; SEM_RELATORIO; ENOENT)',
+  );
+  assert.equal(
+    mensagemComSaida({ harness: 'opencode', stdout: 'qualquer saida' }),
+    'sem relatorio (saida 1; RELATORIO_NO_ARQUIVO; ENOENT)',
+  );
+});

@@ -89,6 +89,14 @@ const lerStderr = (caminho) => {
   }
 };
 
+const ERROS_INTERNOS = new Set(['SAIDA_INVALIDA', 'SEM_RELATORIO', 'RELATORIO_NO_ARQUIVO']);
+const formatarErroLido = (erro) => {
+  const codigo = erro?.codigo ?? '-';
+  if (!erro?.codigo || ERROS_INTERNOS.has(codigo)) return codigo;
+  const msg = String(erro.mensagem ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return msg ? `${codigo}: ${msg}` : codigo;
+};
+
 const executar = ({ exe, args, opcoes }, { cwd, saida, stderr, timeout }) =>
   new Promise((resolve) => {
     const fds = [openSync(saida, 'w'), openSync(stderr, 'w')];
@@ -252,7 +260,7 @@ const rodar = async ({ plano, harness, comando, exec, resolvido, timeout, schema
       relatorio = lerJson(reportPista);
     } catch (e) {
       const linha = lerStderr(a.stderr);
-      throw falha('SEM_RELATORIO', `sem relatorio (saida ${r.codigo}; ${lido.erro?.codigo ?? '-'}; ${e.code ?? e.name})${linha ? ` | stderr: ${linha}` : ''}`, 1);
+      throw falha('SEM_RELATORIO', `sem relatorio (saida ${r.codigo}; ${formatarErroLido(lido.erro)}; ${e.code ?? e.name})${linha ? ` | stderr: ${linha}` : ''}`, 1);
     }
   }
   if (relatorio?.tarefa !== plano.id) meta.avisos.push('TAREFA_DIFERENTE');
