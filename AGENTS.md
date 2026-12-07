@@ -30,7 +30,7 @@ Regras de ambiente e dados: `docs/v1/regras/ambiente.md`.
 - `npm run typecheck`
 - Testes por pacote: `npm test -w packages/domain`, `npm test -w apps/mobile`, `npm test -w tools/mobilis-seed`
 - `npx expo export --platform ios`
-- Uma rodada de verificação por tarefa, com o tempo de cada comando (`Measure-Command`).
+- Uma rodada de verificação por tarefa, com exatamente os comandos do cabeçalho do contrato, sem `Measure-Command`, filtro ou pipe (E-03, A20).
 - Ler arquivo grande por trecho (`rg`, `sed -n`), nunca inteiro.
 
 ## O que ler (roteador)
