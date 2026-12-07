@@ -276,13 +276,13 @@ test('PERMISSAO_DO_EXECUTOR: lista ate 3 comandos e diz e mais N', () => {
   limpa(amb);
 });
 
-test('AGY_SEM_REGRA_DE_ESPERA: so AVISO para agy sem a expressao; com ela (qualquer caixa) OK; claude sem a linha', () => {
+test('AGY_SEM_REGRA_DE_ESPERA: FALTA para agy sem a expressao; com ela (qualquer caixa) OK; claude sem a linha', () => {
   const amb = ambiente();
   const cmds = { comandos_validacao: ['npm test'] };
   escreve(amb, { executor: exec('agy'), ...cmds });
   const linhas = rodar(amb);
-  assert.deepEqual(nivel(linhas, 'AGY_SEM_REGRA_DE_ESPERA'), ['AVISO']);
-  assert.equal(veredito(linhas.filter((l) => l.codigo === 'AGY_SEM_REGRA_DE_ESPERA')).codigo, 0);
+  assert.deepEqual(nivel(linhas, 'AGY_SEM_REGRA_DE_ESPERA'), ['FALTA']);
+  assert.equal(veredito(linhas.filter((l) => l.codigo === 'AGY_SEM_REGRA_DE_ESPERA')).codigo, 1);
   escreve(amb, { executor: exec('agy'), ...cmds }, `${SECAO10}\nRode em SEGUNDO PLANO.\n`);
   assert.deepEqual(nivel(rodar(amb), 'AGY_SEM_REGRA_DE_ESPERA'), ['OK']);
   escreve(amb, { executor: exec('claude') });

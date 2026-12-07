@@ -10,7 +10,8 @@ const HEX = /^[0-9a-f]{7,40}$/i;
 const barra = (p) => p.replace(/\\/g, '/');
 
 // lista fechada do agy (A48); npm run test e negado
-const PERMISSAO_AGY = [/^git (status|diff|log|show|add|commit)( |$)/, /^npm test( |$)/, /^npm run typecheck( |$)/, /^npx vitest( |$)/];
+// node --test (D-517): um so arquivo; pasta sem ponto, entao .. nao casa
+const PERMISSAO_AGY = [/^git (status|diff|log|show|add|commit)( |$)/, /^npm test( |$)/, /^npm run typecheck( |$)/, /^npx vitest( |$)/, /^node --test tools\/agents\/([\w-]+\/)*[\w.-]+\.test\.mjs$/];
 const ENCADEIA = /;|&&|\|/; // cobre | e ||
 const comandoLiberado = (harness, cmd) => {
   if (harness !== 'agy' && harness !== 'opencode') return true;
@@ -120,7 +121,19 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
   const negados = todos.filter((x) => !comandoLiberado(harness, x));
   const negLista = negados.slice(0, 3).join(' | ') + (negados.length > 3 ? ` e mais ${negados.length - 3}` : '');
   confere('PERMISSAO_DO_EXECUTOR', negados.length ? `comando fora da permissao do ${harness}: ${negLista}` : '', `comandos dentro da permissao do ${harness}`);
-  if (harness === 'agy') confere('AGY_SEM_REGRA_DE_ESPERA', /segundo plano/i.test(texto) ? '' : 'o contrato nao traz a regra de segundo plano', 'o contrato traz a regra de segundo plano', 'AVISO');
+  if (harness === 'agy') {
+    confere('AGY_SEM_REGRA_DE_ESPERA', /segundo plano/i.test(texto) ? '' : 'o contrato nao traz a regra de segundo plano', 'o contrato traz a regra de segundo plano');
+    confere('AGY_SEM_UM_COMANDO', /um comando por chamada/i.test(texto) ? '' : 'o contrato nao traz a regra de um comando por chamada', 'o contrato traz a regra de um comando por chamada');
+  }
+
+  // mesma regra do gate (estaticas.mjs): G06 cobre arquivo exato ou pasta terminada em /
+  const g06 = (Array.isArray(c.excecoes_gate) ? c.excecoes_gate : []).filter((e) => e?.verificacao === 'G06' && typeof e.caminho === 'string').map((e) => barra(e.caminho));
+  const semG06 = (Array.isArray(c.arquivos_permitidos) ? c.arquivos_permitidos : [])
+    .filter((x) => typeof x === 'string')
+    .map(barra)
+    .filter((p) => p.startsWith('tools/agents/') && !g06.some((e) => (e.endsWith('/') ? p.startsWith(e) : p === e)));
+  const semLista = semG06.slice(0, 3).join(', ') + (semG06.length > 3 ? ` e mais ${semG06.length - 3}` : '');
+  confere('TOOLS_AGENTS_SEM_EXCECAO', semG06.length ? `sem excecao G06: ${semLista}` : '', 'nenhum arquivo de tools/agents sem excecao G06', 'AVISO');
 
   const workers = lerAtivasSemApagar(raiz, '_trava', agora).length;
   confere('TRAVA_CHEIA', workers >= MAX_DESPACHOS ? `${workers} despachos ativos (maximo ${MAX_DESPACHOS})` : '', `${workers} despacho(s) ativo(s)`);
