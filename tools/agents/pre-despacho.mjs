@@ -36,7 +36,11 @@ const principal = (argv) => {
   const schemas = path.resolve(o.schemas ?? path.join(docs, 'v1', 'infra', 'modelos'));
   const contrato = path.join(docs, 'v1', 'contratos', `${id}.md`);
   if (!existsSync(contrato)) throw new RodarErro('CONTRATO_AUSENTE', `contrato nao encontrado: ${contrato}`);
-  const linhas = conferir({ contrato, schemaPath: path.join(schemas, 'contrato.schema.json'), raiz, repo, manual: !!o.manual });
+  // PREDESPACHO_PROCESSOS_TESTE: gancho so de teste (nomes separados por virgula; vazio = nenhum processo)
+  const processos = process.env.PREDESPACHO_PROCESSOS_TESTE !== undefined
+    ? () => process.env.PREDESPACHO_PROCESSOS_TESTE.split(',').filter(Boolean)
+    : undefined;
+  const linhas = conferir({ contrato, schemaPath: path.join(schemas, 'contrato.schema.json'), raiz, repo, manual: !!o.manual, ...(processos && { processos }) });
   const so = modo({ isTTY: process.stdout.isTTY, env: process.env });
   if (so.humano) console.log();
   for (const l of linhas) console.log(colorirSaida(ascii(formatar(l)), so.cor));

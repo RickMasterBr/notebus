@@ -121,10 +121,6 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
   const negados = todos.filter((x) => !comandoLiberado(harness, x));
   const negLista = negados.slice(0, 3).join(' | ') + (negados.length > 3 ? ` e mais ${negados.length - 3}` : '');
   confere('PERMISSAO_DO_EXECUTOR', negados.length ? `comando fora da permissao do ${harness}: ${negLista}` : '', `comandos dentro da permissao do ${harness}`);
-  if (harness === 'agy') {
-    confere('AGY_SEM_REGRA_DE_ESPERA', /segundo plano/i.test(texto) ? '' : 'o contrato nao traz a regra de segundo plano', 'o contrato traz a regra de segundo plano');
-    confere('AGY_SEM_UM_COMANDO', /um comando por chamada/i.test(texto) ? '' : 'o contrato nao traz a regra de um comando por chamada', 'o contrato traz a regra de um comando por chamada');
-  }
 
   // mesma regra do gate (estaticas.mjs): G06 cobre arquivo exato ou pasta terminada em /
   const g06 = (Array.isArray(c.excecoes_gate) ? c.excecoes_gate : []).filter((e) => e?.verificacao === 'G06' && typeof e.caminho === 'string').map((e) => barra(e.caminho));
@@ -133,7 +129,7 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
     .map(barra)
     .filter((p) => p.startsWith('tools/agents/') && !g06.some((e) => (e.endsWith('/') ? p.startsWith(e) : p === e)));
   const semLista = semG06.slice(0, 3).join(', ') + (semG06.length > 3 ? ` e mais ${semG06.length - 3}` : '');
-  confere('TOOLS_AGENTS_SEM_EXCECAO', semG06.length ? `sem excecao G06: ${semLista}` : '', 'nenhum arquivo de tools/agents sem excecao G06', 'AVISO');
+  confere('TOOLS_AGENTS_SEM_EXCECAO', semG06.length ? `sem excecao G06: ${semLista}` : '', 'nenhum arquivo de tools/agents sem excecao G06');
 
   const workers = lerAtivasSemApagar(raiz, '_trava', agora).length;
   confere('TRAVA_CHEIA', workers >= MAX_DESPACHOS ? `${workers} despachos ativos (maximo ${MAX_DESPACHOS})` : '', `${workers} despacho(s) ativo(s)`);

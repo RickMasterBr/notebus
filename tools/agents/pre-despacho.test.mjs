@@ -37,8 +37,12 @@ const ambiente = ({ commit } = {}) => {
   return { tmp, repo, raiz, docs };
 };
 
-const roda = (amb, args) => {
-  const r = spawnSync(process.execPath, [PROGRAMA, ...args, '--raiz', amb.raiz, '--docs', amb.docs, '--repo', amb.repo, '--schemas', SCHEMAS], { encoding: 'utf8', timeout: 180000 });
+const roda = (amb, args, envExtra = {}) => {
+  const r = spawnSync(process.execPath, [PROGRAMA, ...args, '--raiz', amb.raiz, '--docs', amb.docs, '--repo', amb.repo, '--schemas', SCHEMAS], {
+    encoding: 'utf8',
+    timeout: 180000,
+    env: { ...process.env, PREDESPACHO_PROCESSOS_TESTE: '', ...envExtra },
+  });
   return { code: r.status, linhas: r.stdout.split('\n').filter(Boolean), err: r.stderr };
 };
 
@@ -115,22 +119,31 @@ test('LE_O_TEXTO_SEM_COMANDO: teste de fora que le o arquivo e nao esta nos coma
   rmSync(amb.tmp, { recursive: true, force: true });
 });
 
-test('EDITOR_ABERTO: a linha sai no programa e nunca reprova (o padrao dos processos nao e injetavel aqui)', () => {
+test('EDITOR_ABERTO: processos injetados pelo ambiente controlam OK e AVISO sem depender do VS Code aberto no PC', () => {
   const amb = ambiente();
-  const r = roda(amb, ['tarefa-x']);
-  assert.ok(r.linhas.some((l) => /^(OK|AVISO) EDITOR_ABERTO /.test(l)), r.linhas.join('\n'));
-  assert.ok(!r.linhas.some((l) => l.startsWith('FALTA EDITOR_ABERTO ')));
+  const fechado = roda(amb, ['tarefa-x'], { PREDESPACHO_PROCESSOS_TESTE: 'node.exe' });
+  assert.equal(fechado.code, 0, fechado.linhas.join('\n'));
+  assert.ok(fechado.linhas.some((l) => l === 'OK EDITOR_ABERTO VS Code fechado'), fechado.linhas.join('\n'));
+  const aberto = roda(amb, ['tarefa-x'], { PREDESPACHO_PROCESSOS_TESTE: 'node.exe,Code.exe' });
+  assert.equal(aberto.code, 0, aberto.linhas.join('\n'));
+  assert.ok(aberto.linhas.some((l) => l === 'AVISO EDITOR_ABERTO feche o VS Code antes do rodar (A16)'), aberto.linhas.join('\n'));
+  assert.equal(aberto.linhas.at(-1), 'PRONTO');
   rmSync(amb.tmp, { recursive: true, force: true });
 });
 
-test('PERMISSAO_DO_EXECUTOR: agy com comando fora da lista sai com 1; AGY_SEM_REGRA_DE_ESPERA e FALTA', () => {
+test('PERMISSAO_DO_EXECUTOR e D-522: agy fora da lista sai com 1; dentro da lista sai com 0 sem cobrar frases no texto', () => {
   const amb = ambiente();
   const arq = path.join(amb.docs, 'v1', 'contratos', 'tarefa-x.md');
-  writeFileSync(arq, readFileSync(arq, 'utf8').replace('"harness": "claude"', '"harness": "agy"'));
+  const textoAgy = readFileSync(arq, 'utf8').replace('"harness": "claude"', '"harness": "agy"');
+  writeFileSync(arq, textoAgy);
   const r = roda(amb, ['tarefa-x']);
   assert.equal(r.code, 1, r.linhas.join('\n'));
   assert.ok(r.linhas.some((l) => /^FALTA PERMISSAO_DO_EXECUTOR [\x20-\x7E]*node --test b\.test\.mjs/.test(l)), r.linhas.join('\n'));
-  assert.ok(r.linhas.some((l) => /^FALTA AGY_SEM_REGRA_DE_ESPERA[\x20-\x7E]+$/.test(l)), r.linhas.join('\n'));
+  assert.ok(!r.linhas.some((l) => l.includes('AGY_SEM_')), r.linhas.join('\n'));
+  writeFileSync(arq, textoAgy.replace('node --test b.test.mjs', 'npm test'));
+  const ok = roda(amb, ['tarefa-x']);
+  assert.equal(ok.code, 0, ok.linhas.join('\n'));
+  assert.equal(ok.linhas.at(-1), 'PRONTO');
   rmSync(amb.tmp, { recursive: true, force: true });
 });
 
@@ -147,7 +160,7 @@ test('uso errado sai com 2 e uma linha FALHA <codigo> <texto>', () => {
 
 test('cor (infra-19): NOTEBUS_COR=1 pinta e abre linhas em branco; NOTEBUS_COR=0 fica como sempre; o texto e o mesmo', () => {
   const amb = ambiente();
-  const sai = (cor) => spawnSync(process.execPath, [PROGRAMA, 'tarefa-x', '--raiz', amb.raiz, '--docs', amb.docs, '--repo', amb.repo, '--schemas', SCHEMAS], { encoding: 'utf8', timeout: 180000, env: { ...process.env, NOTEBUS_COR: cor, NO_COLOR: '', TERM: 'xterm' } }).stdout;
+  const sai = (cor) => spawnSync(process.execPath, [PROGRAMA, 'tarefa-x', '--raiz', amb.raiz, '--docs', amb.docs, '--repo', amb.repo, '--schemas', SCHEMAS], { encoding: 'utf8', timeout: 180000, env: { ...process.env, PREDESPACHO_PROCESSOS_TESTE: '', NOTEBUS_COR: cor, NO_COLOR: '', TERM: 'xterm' } }).stdout;
   const com = sai('1');
   const sem = sai('0');
   const limpo = (t) => t.replace(/\x1b\[[0-9;]*m/g, '');

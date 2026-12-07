@@ -276,19 +276,20 @@ test('PERMISSAO_DO_EXECUTOR: lista ate 3 comandos e diz e mais N', () => {
   limpa(amb);
 });
 
-test('AGY_SEM_REGRA_DE_ESPERA: FALTA para agy sem a expressao; com ela (qualquer caixa) OK; claude sem a linha', () => {
+test('D-522: agy sem regras de texto fica PRONTO sem AGY_SEM_*; TOOLS_AGENTS_SEM_EXCECAO e FALTA e trunca acima de 3', () => {
   const amb = ambiente();
-  const cmds = { comandos_validacao: ['npm test'] };
-  escreve(amb, { executor: exec('agy'), ...cmds });
+  escreve(amb, { executor: exec('agy'), comandos_validacao: ['npm test'] });
   const linhas = rodar(amb);
-  assert.deepEqual(nivel(linhas, 'AGY_SEM_REGRA_DE_ESPERA'), ['FALTA']);
-  assert.equal(veredito(linhas.filter((l) => l.codigo === 'AGY_SEM_REGRA_DE_ESPERA')).codigo, 1);
-  escreve(amb, { executor: exec('agy'), ...cmds }, `${SECAO10}\nRode em SEGUNDO PLANO.\n`);
-  assert.deepEqual(nivel(rodar(amb), 'AGY_SEM_REGRA_DE_ESPERA'), ['OK']);
-  escreve(amb, { executor: exec('claude') });
-  assert.deepEqual(nivel(rodar(amb), 'AGY_SEM_REGRA_DE_ESPERA'), []);
-  escreve(amb, { executor: exec('opencode') });
-  assert.deepEqual(nivel(rodar(amb), 'AGY_SEM_REGRA_DE_ESPERA'), []);
+  assert.deepEqual(nivel(linhas, 'AGY_SEM_REGRA_DE_ESPERA'), []);
+  assert.deepEqual(nivel(linhas, 'AGY_SEM_UM_COMANDO'), []);
+  assert.deepEqual(veredito(linhas), { texto: 'PRONTO', codigo: 0 });
+
+  escreve(amb, { arquivos_permitidos: ['tools/agents/a1.mjs', 'tools/agents/a2.mjs', 'tools/agents/a3.mjs', 'tools/agents/a4.mjs'] });
+  const g06 = rodar(amb);
+  const item = g06.find((x) => x.codigo === 'TOOLS_AGENTS_SEM_EXCECAO');
+  assert.equal(item.nivel, 'FALTA');
+  assert.match(item.texto, /a1\.mjs, tools\/agents\/a2\.mjs, tools\/agents\/a3\.mjs e mais 1$/);
+  assert.equal(veredito(g06).codigo, 1);
   limpa(amb);
 });
 

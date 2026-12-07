@@ -29,7 +29,6 @@ const ambiente = () => {
 };
 
 const SECAO10 = '\n## 10. Formato de entrega\nCopie o criterio palavra por palavra.\n';
-const REGRAS_AGY = '\nUm comando por chamada, sem ponto e virgula. Nao termine com tarefa em segundo plano.\n';
 
 const escreve = (amb, mudar = {}, extra = '') => {
   const cab = {
@@ -45,57 +44,44 @@ const linha = (linhas, codigo) => linhas.find((l) => l.codigo === codigo);
 const agy = { executor: { harness: 'agy', modelo: 'm' } };
 const g = (verificacao, caminho) => ({ verificacao, caminho, motivo: 'teste' });
 
-test('E-31: contrato do agy sem a regra de segundo plano da FALTA e NAO PRONTO', () => {
+test('D-522: guardas de texto do agy saem do pre-despacho (ficam no montarPrompt) e o contrato fica PRONTO sem elas', () => {
   const amb = ambiente();
-  escreve(amb, agy, '\nUm comando por chamada.\n');
+  escreve(amb, agy);
   const linhas = rodar(amb);
-  assert.deepEqual(nivel(linhas, 'AGY_SEM_REGRA_DE_ESPERA'), ['FALTA']);
-  assert.equal(veredito(linhas).texto, 'NAO PRONTO');
-  rmSync(amb.tmp, { recursive: true, force: true });
-});
-
-test('ideia 501: contrato do agy sem "um comando por chamada" da FALTA; com as duas regras, as duas linhas dao OK', () => {
-  const amb = ambiente();
-  escreve(amb, agy, '\nNao termine com tarefa em segundo plano.\n');
-  assert.deepEqual(nivel(rodar(amb), 'AGY_SEM_UM_COMANDO'), ['FALTA']);
-  escreve(amb, agy, REGRAS_AGY.toUpperCase());
-  const linhas = rodar(amb);
-  assert.deepEqual(nivel(linhas, 'AGY_SEM_UM_COMANDO'), ['OK']);
-  assert.deepEqual(nivel(linhas, 'AGY_SEM_REGRA_DE_ESPERA'), ['OK']);
-  for (const h of ['claude', 'opencode']) {
-    escreve(amb, { executor: { harness: h, modelo: 'm' } });
-    assert.deepEqual(nivel(rodar(amb), 'AGY_SEM_UM_COMANDO'), [], h);
-  }
+  assert.deepEqual(nivel(linhas, 'AGY_SEM_REGRA_DE_ESPERA'), []);
+  assert.deepEqual(nivel(linhas, 'AGY_SEM_UM_COMANDO'), []);
+  assert.equal(veredito(linhas).texto, 'PRONTO');
   rmSync(amb.tmp, { recursive: true, force: true });
 });
 
 test('D-517: o agy pode rodar node --test em um arquivo .test.mjs de tools/agents e nada alem disso', () => {
   const amb = ambiente();
   for (const cmd of ['node --test tools/agents/lib/predespacho.test.mjs', 'node --test tools/agents/merge.test.mjs']) {
-    escreve(amb, { ...agy, comandos_validacao: [cmd] }, REGRAS_AGY);
+    escreve(amb, { ...agy, comandos_validacao: [cmd] });
     assert.deepEqual(nivel(rodar(amb), 'PERMISSAO_DO_EXECUTOR'), ['OK'], cmd);
   }
   for (const cmd of ['node --test tools/agents/', 'node --test "tools/agents/**/*.test.mjs"', 'node --test apps/mobile/x.test.mjs', 'node --test tools/agents/../../x.test.mjs', 'node --test tools/agents/lib/x.mjs', 'node tools/agents/lib/x.test.mjs', 'node --test tools/agents/a.test.mjs tools/agents/b.test.mjs']) {
-    escreve(amb, { ...agy, comandos_validacao: [cmd] }, REGRAS_AGY);
+    escreve(amb, { ...agy, comandos_validacao: [cmd] });
     assert.deepEqual(nivel(rodar(amb), 'PERMISSAO_DO_EXECUTOR'), ['FALTA'], cmd);
   }
   rmSync(amb.tmp, { recursive: true, force: true });
 });
 
-test('A86: arquivo de tools/agents/ sem excecao G06 da AVISO com o arquivo; G06 na pasta ou no arquivo da OK; o veredito nao muda', () => {
+test('A86 + D-522: arquivo de tools/agents/ sem excecao G06 da FALTA e NAO PRONTO; G06 na pasta ou no arquivo da OK', () => {
   const amb = ambiente();
   const permitidos = { arquivos_permitidos: ['tools/agents/lib/a.mjs', 'tools/y.mjs'] };
   escreve(amb, permitidos);
   let linhas = rodar(amb);
-  assert.deepEqual(nivel(linhas, 'TOOLS_AGENTS_SEM_EXCECAO'), ['AVISO']);
+  assert.deepEqual(nivel(linhas, 'TOOLS_AGENTS_SEM_EXCECAO'), ['FALTA']);
   assert.match(linha(linhas, 'TOOLS_AGENTS_SEM_EXCECAO').texto, /tools\/agents\/lib\/a\.mjs/);
   assert.doesNotMatch(linha(linhas, 'TOOLS_AGENTS_SEM_EXCECAO').texto, /tools\/y\.mjs/);
-  assert.equal(veredito(linhas).texto, 'PRONTO');
+  assert.deepEqual(veredito(linhas), { texto: 'NAO PRONTO', codigo: 1 });
   escreve(amb, { ...permitidos, excecoes_gate: [g('G07', 'tools/agents/lib/a.mjs')] });
-  assert.deepEqual(nivel(rodar(amb), 'TOOLS_AGENTS_SEM_EXCECAO'), ['AVISO'], 'G07 nao cobre G06');
+  assert.deepEqual(nivel(rodar(amb), 'TOOLS_AGENTS_SEM_EXCECAO'), ['FALTA'], 'G07 nao cobre G06');
   for (const caminho of ['tools/agents/', 'tools/agents/lib/a.mjs']) {
     escreve(amb, { ...permitidos, excecoes_gate: [g('G06', caminho)] });
     assert.deepEqual(nivel(rodar(amb), 'TOOLS_AGENTS_SEM_EXCECAO'), ['OK'], caminho);
+    assert.equal(veredito(rodar(amb)).texto, 'PRONTO', caminho);
   }
   escreve(amb);
   assert.deepEqual(nivel(rodar(amb), 'TOOLS_AGENTS_SEM_EXCECAO'), ['OK']);

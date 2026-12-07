@@ -205,3 +205,23 @@ test('J2 montarComandoGate: cwd = raiz, sem pista/relatorio/branch/saida; gateDe
   assert.equal(gateDentroDe(path.join(dirs.raiz, 'pistas', 'x', 'g.mjs'), path.join(dirs.raiz, 'pistas', 'x')), true);
   assert.equal(gateDentroDe(path.join(dirs.raiz, 'pistas', 'xy', 'g.mjs'), path.join(dirs.raiz, 'pistas', 'x')), false);
 });
+
+test('D-522 montarPrompt: regras fixas comuns para todos, bloco extra so no agy, ASCII puro e seguro para cmd.exe', () => {
+  const pClaude = montarPrompt({ ...contrato, executor: { harness: 'claude', modelo: 'sonnet' } });
+  const pOpencode = montarPrompt({ ...contrato, executor: { harness: 'opencode', modelo: 'm' } });
+  const pAgy = montarPrompt({ ...contrato, executor: { harness: 'agy', modelo: 'padrao' } });
+  assert.equal(pClaude, pOpencode);
+  assert.equal(pClaude, montarPrompt(contrato));
+  for (const trecho of ['Edit/Write', 'heredoc', 'docs/', '.agent/', 'git add', 'Measure-Command', 'arquivos_mudados', 'palavra por palavra']) {
+    assert.ok(pClaude.includes(trecho), trecho);
+    assert.ok(pAgy.includes(trecho), trecho);
+  }
+  for (const soAgy of ['segundo plano', 'Get-ChildItem', 'Select-String', 'git grep e permitido']) {
+    assert.ok(!pClaude.includes(soAgy), `nao devia estar no claude: ${soAgy}`);
+    assert.ok(pAgy.includes(soAgy), `faltou no agy: ${soAgy}`);
+  }
+  for (const p of [pClaude, pAgy]) {
+    assert.match(p, /^[\x20-\x7E]+$/);
+    assert.doesNotMatch(p, /["%^!]|\\$/);
+  }
+});

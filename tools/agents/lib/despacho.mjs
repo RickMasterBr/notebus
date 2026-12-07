@@ -127,9 +127,19 @@ export const montarPermissoesOpencode = (contrato, { areas, controle }) => {
   };
 };
 
-// ASCII e sem aspas duplas: o PowerShell 5.1 quebra os dois ao repassar argumentos
+const REGRAS_COMUNS =
+  'Edite arquivos so com Edit/Write (nunca heredoc, node -e ou python -c citando caminho protegido). ' +
+  'Nao escreva em docs/ e nao comite .agent/. Comite a cada item verde usando git add por arquivo (nunca pasta nem git add -A); se parar por limite ou bloqueio, comite o que estiver verde e relate o diagnostico em duvidas. ' +
+  'Use um comando por chamada de terminal, sem ; sem && sem |, e sem Measure-Command. ' +
+  'No fim, entregue o relatorio no schema e grave-o tambem em .agent/report.json: arquivos_mudados so com arquivos (nunca pasta), comandos com o texto exato do cabecalho, commit com o hash do seu commit novo e itens copiando cada criterio palavra por palavra com o prefixo Cn.';
+
+const REGRAS_AGY =
+  ' Regras do agy: nao termine a resposta com tarefa em segundo plano (espere todo comando terminar); ' +
+  'leia .agent/contrato.md direto sem listar .agent; nao use ls, cat, grep, rg, find, sed, awk, Get-ChildItem, dir, Get-Content nem Select-String (git grep e permitido; git de escrita so git add <arquivo> e git commit -m).';
+
+// ASCII e sem aspas duplas nem % ^ !: cmd.exe e PowerShell 5.1 quebram esses caracteres ao repassar argumentos
 export const montarPrompt = (contrato) =>
   `Voce e o worker da tarefa ${contrato.id}. Leia .agent/contrato.md inteiro antes de comecar. ` +
   'Trabalhe so dentro da pasta atual. Siga os criterios e os limites do contrato. ' +
-  'Use um comando por chamada de terminal, sem ; sem && sem |. ' +
-  'No fim, entregue o relatorio no schema, com um item por criterio do contrato, e grave-o tambem em .agent/report.json.';
+  REGRAS_COMUNS +
+  (contrato?.executor?.harness === 'agy' ? REGRAS_AGY : '');
