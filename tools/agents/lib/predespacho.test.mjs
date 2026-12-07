@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { adquirir } from './trava.mjs';
-import { conferir, formatar, veredito } from './predespacho.mjs';
+import { conferir, formatar, veredito, loginPadrao } from './predespacho.mjs';
 
 const SCHEMA = fileURLToPath(new URL('./fixtures/contrato.schema.json', import.meta.url));
 const AGORA = 1000;
@@ -46,7 +46,7 @@ const escreve = (amb, mudar = {}, secao10 = SECAO10) => {
   writeFileSync(amb.arquivo, `# c\n\n\`\`\`json contrato\n${JSON.stringify(cab, null, 2)}\n\`\`\`\n${secao10}`);
 };
 
-const rodar = (amb, extra = {}) => conferir({ contrato: amb.arquivo, schemaPath: SCHEMA, raiz: amb.raiz, repo: amb.repo, agora: AGORA, processos: () => [], ...extra });
+const rodar = (amb, extra = {}) => conferir({ contrato: amb.arquivo, schemaPath: SCHEMA, raiz: amb.raiz, repo: amb.repo, agora: AGORA, processos: () => [], login: () => ({ nivel: 'OK', texto: 'claude com login valido' }), ...extra });
 const nivel = (linhas, codigo) => linhas.filter((l) => l.codigo === codigo).map((l) => l.nivel);
 const limpa = (amb) => rmSync(amb.tmp, { recursive: true, force: true });
 const tudo = (dir) => readdirSync(dir, { recursive: true }).sort();
@@ -378,5 +378,122 @@ test('aceite: contrato sem aceite nao ganha nenhuma linha ACEITE_*', () => {
 test('aceite: entrada malformada com base valida nao lanca e nao ganha linha', () => {
   const amb = ambiente();
   assert.deepEqual(codigosAceite(comAceite(amb, null, { origem: 3 })), []);
+  limpa(amb);
+});
+
+test('EXECUTOR_LOGIN: OK, AVISO e FALTA por injeção e loginPadrao real com PATH controlado', () => {
+  const amb = ambiente();
+  escreve(amb);
+  assert.deepEqual(nivel(rodar(amb, { login: () => ({ nivel: 'AVISO', texto: 'agy sem conferencia' }) }), 'EXECUTOR_LOGIN'), ['AVISO']);
+  assert.equal(veredito(rodar(amb, { login: () => ({ nivel: 'AVISO', texto: 'agy sem conferencia' }) })).codigo, 0);
+  const f = rodar(amb, { login: () => ({ nivel: 'FALTA', texto: 'sem login' }) });
+  assert.deepEqual(nivel(f, 'EXECUTOR_LOGIN'), ['FALTA']);
+  assert.equal(veredito(f).texto, 'NAO PRONTO');
+
+  const bin = path.join(amb.tmp, 'bin');
+  mkdirSync(bin);
+  assert.equal(loginPadrao('claude', AGORA, { env: { PATH: bin }, plataforma: 'win32' }).nivel, 'FALTA');
+
+  if (process.platform === 'win32') {
+    writeFileSync(path.join(bin, 'agy.exe'), '');
+    writeFileSync(path.join(bin, 'opencode.cmd'), '@echo off\r\n');
+    assert.equal(loginPadrao('agy', AGORA, { env: { PATH: bin }, plataforma: 'win32' }).nivel, 'AVISO');
+    assert.equal(loginPadrao('opencode', AGORA, { env: { PATH: bin }, plataforma: 'win32' }).nivel, 'AVISO');
+
+    const stub = path.join(bin, 'claude-stub.mjs');
+    const fazClaude = (json) => {
+      writeFileSync(stub, `process.stdout.write(${JSON.stringify(JSON.stringify(json))});`);
+      writeFileSync(path.join(bin, 'claude.cmd'), `@echo off\r\n"${process.execPath}" "${stub}"\r\n`);
+    };
+    fazClaude({ loggedIn: true, loginExpiresAt: '2099-01-01T00:00:00Z' });
+    assert.equal(loginPadrao('claude', Date.parse('2026-12-07T00:00:00Z'), { env: { PATH: bin, ComSpec: process.env.ComSpec }, plataforma: 'win32' }).nivel, 'OK');
+    fazClaude({ loggedIn: true, loginExpiresAt: '2026-01-01T00:00:00Z' });
+    const vencido = loginPadrao('claude', Date.parse('2026-12-07T00:00:00Z'), { env: { PATH: bin, ComSpec: process.env.ComSpec }, plataforma: 'win32' });
+    assert.equal(vencido.nivel, 'FALTA');
+    assert.match(vencido.texto, /vencido/);
+    fazClaude({ loggedIn: false });
+    assert.equal(loginPadrao('claude', AGORA, { env: { PATH: bin, ComSpec: process.env.ComSpec }, plataforma: 'win32' }).nivel, 'FALTA');
+  }
+  limpa(amb);
+});
+
+test('GIT_LOCK: .git/*.lock e .git/refs/**/*.lock dao FALTA e somem ao apagar', () => {
+  const amb = ambiente();
+  escreve(amb);
+  const idxLock = path.join(amb.repo, '.git', 'index.lock');
+  const refLock = path.join(amb.repo, '.git', 'refs', 'heads', 'main.lock');
+  writeFileSync(idxLock, '');
+  writeFileSync(refLock, '');
+  const linhas = rodar(amb);
+  const item = linhas.find((l) => l.codigo === 'GIT_LOCK');
+  assert.equal(item.nivel, 'FALTA');
+  assert.match(item.texto, /index\.lock/);
+  assert.match(item.texto, /refs\/heads\/main\.lock/);
+  assert.equal(veredito(linhas).codigo, 1);
+  rmSync(idxLock);
+  rmSync(refLock);
+  assert.deepEqual(nivel(rodar(amb), 'GIT_LOCK'), ['OK']);
+  limpa(amb);
+});
+
+test('ARVORE_SUJA: so fim de linha da AVISO com git restore; conteudo ou staged da FALTA', () => {
+  const amb = ambiente({ arquivos: { 'tools/x.mjs': 'linha1\nlinha2\n' } });
+  escreve(amb);
+  assert.deepEqual(nivel(rodar(amb), 'ARVORE_SUJA'), ['OK']);
+
+  writeFileSync(path.join(amb.repo, 'tools', 'x.mjs'), 'linha1\r\nlinha2\r\n');
+  const soEol = rodar(amb);
+  const itemEol = soEol.find((l) => l.codigo === 'ARVORE_SUJA');
+  assert.equal(itemEol.nivel, 'AVISO');
+  assert.match(itemEol.texto, /git -C notebus restore \./);
+  assert.equal(veredito(soEol).codigo, 0);
+
+  writeFileSync(path.join(amb.repo, 'tools', 'x.mjs'), 'linha1\nmodificado\n');
+  const suja = rodar(amb);
+  assert.deepEqual(nivel(suja, 'ARVORE_SUJA'), ['FALTA']);
+  assert.equal(veredito(suja).codigo, 1);
+
+  git(amb.repo, 'add', 'tools/x.mjs');
+  assert.deepEqual(nivel(rodar(amb), 'ARVORE_SUJA'), ['FALTA']);
+  limpa(amb);
+});
+
+test('ARQUIVO_EM_USO (A8): trava ativa com arquivo em comum ou pasta sobreposta da FALTA; disjunto e proprio id passam', () => {
+  const amb = ambiente();
+  escreve(amb, { arquivos_permitidos: ['tools/y.mjs', 'apps/tela.tsx'] });
+  adquirir({ raiz: amb.raiz, id: 'outra', minutos: 10, max: 4, agora: AGORA });
+  mkdirSync(path.join(amb.raiz, '_despacho', 'outra'), { recursive: true });
+  writeFileSync(path.join(amb.raiz, '_despacho', 'outra', 'autorizacao.json'), JSON.stringify({ arquivos_permitidos: ['tools/'] }));
+  const conflito = rodar(amb);
+  const item = conflito.find((l) => l.codigo === 'ARQUIVO_EM_USO');
+  assert.equal(item.nivel, 'FALTA');
+  assert.match(item.texto, /tools\/y\.mjs \(outra\)/);
+  assert.equal(veredito(conflito).codigo, 1);
+
+  writeFileSync(path.join(amb.raiz, '_despacho', 'outra', 'autorizacao.json'), JSON.stringify({ arquivos_permitidos: ['tools/outro.mjs'] }));
+  assert.deepEqual(nivel(rodar(amb), 'ARQUIVO_EM_USO'), ['OK']);
+
+  // fallback para contrato irmao quando autorizacao.json ainda nao foi gravado
+  rmSync(path.join(amb.raiz, '_despacho', 'outra', 'autorizacao.json'));
+  writeFileSync(path.join(amb.tmp, 'outra.md'), '# c\n\n```json contrato\n' + JSON.stringify({ arquivos_permitidos: ['apps/'] }) + '\n```\n');
+  assert.deepEqual(nivel(rodar(amb), 'ARQUIVO_EM_USO'), ['FALTA']);
+
+  // trava com o mesmo id da tarefa nao acusa conflito consigo mesma
+  adquirir({ raiz: amb.raiz, id: 'tarefa-x', minutos: 10, max: 4, agora: AGORA });
+  rmSync(path.join(amb.tmp, 'outra.md'));
+  assert.deepEqual(nivel(rodar(amb), 'ARQUIVO_EM_USO'), ['OK']);
+  limpa(amb);
+});
+
+test('rodarAceite: false pula rodarNaBase mas mantem origem e destino na base', () => {
+  const amb = ambiente();
+  const linhas = comAceite(amb, 2, ACEITE, {});
+  assert.deepEqual(codigosAceite(linhas), ['OK ACEITE_VERMELHO']);
+  const semRodar = conferir({ contrato: amb.arquivo, schemaPath: SCHEMA, raiz: amb.raiz, repo: amb.repo, agora: AGORA, processos: () => [], login: () => ({ nivel: 'OK', texto: 'ok' }), rodarAceite: false });
+  assert.deepEqual(codigosAceite(semRodar), []);
+  const semOrig = conferir({ contrato: amb.arquivo, schemaPath: SCHEMA, raiz: amb.raiz, repo: amb.repo, agora: AGORA, processos: () => [], login: () => ({ nivel: 'OK', texto: 'ok' }), rodarAceite: false });
+  assert.deepEqual(codigosAceite(semOrig), []);
+  rmSync(path.join(amb.tmp, 'x.aceite.test.mjs'));
+  assert.deepEqual(codigosAceite(conferir({ contrato: amb.arquivo, schemaPath: SCHEMA, raiz: amb.raiz, repo: amb.repo, agora: AGORA, processos: () => [], login: () => ({ nivel: 'OK', texto: 'ok' }), rodarAceite: false })), ['FALTA ACEITE_ORIGEM']);
   limpa(amb);
 });

@@ -1,10 +1,12 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { extrairCabecalho, lerContrato, ContratoErro } from './contrato.mjs';
 import { lerAceites, rodarNaBase } from './aceite.mjs';
 import { lerCommitVigente, caminhoGate } from './rodar.mjs';
 import { lerAtivasSemApagar, MAX_DESPACHOS } from './trava.mjs';
+import { lerJson } from './json.mjs';
+import { resolverExecutavel, comandoParaSpawn } from './executavel.mjs';
 
 const HEX = /^[0-9a-f]{7,40}$/i;
 const barra = (p) => p.replace(/\\/g, '/');
@@ -21,12 +23,12 @@ const comandoLiberado = (harness, cmd) => {
 };
 const topo = (p) => (p.includes('/') ? p.split('/')[0] : '');
 
-// so leitura: rev-parse, show, grep, branch --list (o status 1 do grep e "nada achado")
-const SO_LEITURA = new Set(['rev-parse', 'show', 'grep', 'branch']);
+// so leitura com --no-optional-locks (nunca cria .git/index.lock, E-151)
+const SO_LEITURA = new Set(['rev-parse', 'show', 'grep', 'branch', 'status', 'diff']);
 const gitLer = (repo, args) => {
   if (!SO_LEITURA.has(args[0])) throw new Error(`GIT_COMANDO_PROIBIDO: ${args[0]}`);
   try {
-    return execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 });
+    return execFileSync('git', ['--no-optional-locks', '-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 });
   } catch (e) {
     if (args[0] === 'grep' && e.status === 1) return '';
     throw e;
@@ -74,7 +76,103 @@ export const processosPadrao = () => {
   }
 };
 
-export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, agora = Date.now(), processos = processosPadrao }) => {
+// claude auth status responde JSON em < 1s; agy e opencode travam sem TTY no Windows (medido na S-336)
+// Nunca le nem imprime email/orgId/orgName (D-091).
+export const loginPadrao = (harness, agora = Date.now(), { env = process.env, plataforma = process.platform } = {}) => {
+  if (typeof harness !== 'string' || !harness) return { nivel: 'AVISO', texto: 'executor indefinido; login nao conferido' };
+  const resolvido = resolverExecutavel(harness, { plataforma, env });
+  if (!resolvido) return { nivel: 'FALTA', texto: `executavel ${harness} nao encontrado no PATH` };
+  if (harness !== 'claude') return { nivel: 'AVISO', texto: `login e cota do ${harness} nao conferidos (sem comando rapido confiavel)` };
+  try {
+    const cmd = comandoParaSpawn({ exe: 'claude', args: ['auth', 'status'] }, { resolvido, env });
+    const r = spawnSync(cmd.exe, cmd.args, { encoding: 'utf8', timeout: 5000, windowsHide: true, env, ...cmd.opcoes });
+    if (r.error?.code === 'ETIMEDOUT' || r.status === null) return { nivel: 'AVISO', texto: 'login do claude nao conferido (tempo esgotado)' };
+    let st = null;
+    try {
+      st = JSON.parse(String(r.stdout ?? '').replace(/^\uFEFF/, ''));
+    } catch {
+      st = null;
+    }
+    if (st && typeof st === 'object') {
+      if (st.loggedIn === false) return { nivel: 'FALTA', texto: 'claude sem login (rode claude auth login)' };
+      if (typeof st.loginExpiresAt === 'string') {
+        const exp = Date.parse(st.loginExpiresAt);
+        if (Number.isFinite(exp) && exp <= agora) return { nivel: 'FALTA', texto: 'login do claude vencido (rode claude auth login)' };
+      }
+      if (r.status === 0 && st.loggedIn === true) return { nivel: 'OK', texto: 'claude com login valido' };
+    }
+    if (r.status !== 0) return { nivel: 'FALTA', texto: `claude auth status falhou (saida ${r.status}; rode claude auth login)` };
+    return { nivel: 'AVISO', texto: 'login do claude nao conferido (saida inesperada)' };
+  } catch {
+    return { nivel: 'AVISO', texto: 'login do claude nao conferido (erro ao consultar)' };
+  }
+};
+
+const acharGitLocks = (repo) => {
+  const gitDir = path.join(repo, '.git');
+  try {
+    if (!statSync(gitDir).isDirectory()) return [];
+  } catch {
+    return [];
+  }
+  const locks = [];
+  for (const n of readdirSync(gitDir)) if (n.endsWith('.lock')) locks.push(n);
+  const refsDir = path.join(gitDir, 'refs');
+  if (existsSync(refsDir)) {
+    for (const r of readdirSync(refsDir, { recursive: true })) {
+      const s = barra(String(r));
+      if (s.endsWith('.lock')) locks.push(`refs/${s}`);
+    }
+  }
+  return locks.sort();
+};
+
+const estadoArvore = (repo) => {
+  let raw = '';
+  try {
+    raw = gitLer(repo, ['status', '--porcelain', '-uno']);
+  } catch {
+    return { tipo: 'limpa', arquivos: [] };
+  }
+  const linhas = raw.split(/\r?\n/).filter((l) => l.length >= 4);
+  if (!linhas.length) return { tipo: 'limpa', arquivos: [] };
+  const arquivos = [...new Set(linhas.map((l) => barra(l.slice(3).trim())))];
+  const temIndexOuDel = linhas.some((l) => l[0] !== ' ' || l[1] === 'D');
+  if (!temIndexOuDel) {
+    try {
+      gitLer(repo, ['diff', '--ignore-cr-at-eol', '--quiet']);
+      return { tipo: 'eol', arquivos };
+    } catch {
+      // se o diff falhar (ex.: saida 1 = conteudo real), trata como conteudo sujo
+    }
+  }
+  return { tipo: 'conteudo', arquivos };
+};
+
+const normCaminho = (p) => barra(p).toLowerCase().replace(/\/+$/, '');
+const sobrepoe = (a, b) => {
+  const x = normCaminho(a);
+  const y = normCaminho(b);
+  return Boolean(x && y) && (x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`));
+};
+
+const arquivosDeAtivo = (raiz, dirContratos, outroId) => {
+  try {
+    const aut = lerJson(path.join(raiz, '_despacho', outroId, 'autorizacao.json'));
+    if (Array.isArray(aut?.arquivos_permitidos)) return aut.arquivos_permitidos.filter((x) => typeof x === 'string');
+  } catch {
+    // trava recem-criada antes do autorizacao.json: cai no contrato irmao se existir
+  }
+  try {
+    const cab = extrairCabecalho(readFileSync(path.join(dirContratos, `${outroId}.md`), 'utf8')).cabecalho;
+    if (Array.isArray(cab?.arquivos_permitidos)) return cab.arquivos_permitidos.filter((x) => typeof x === 'string');
+  } catch {
+    // sem arquivo legivel
+  }
+  return [];
+};
+
+export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, agora = Date.now(), processos = processosPadrao, login = loginPadrao, rodarAceite = true }) => {
   const r = [];
   const add = (nivel, codigo, texto) => r.push({ nivel, codigo, texto });
   const confere = (codigo, problema, ok, nivel = 'FALTA') => (problema ? add(nivel, codigo, problema) : add('OK', codigo, ok));
@@ -100,6 +198,26 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
   const pista = typeof c.pista === 'string' ? c.pista : '';
   confere('SEM_PISTA_NO_CABECALHO', pista ? '' : 'o contrato nao traz pista', `pista ${pista}`);
 
+  const harness = c.executor?.harness;
+  let lg = { nivel: 'AVISO', texto: 'login nao conferido' };
+  try {
+    const res = login(harness, agora);
+    if (res && (res.nivel === 'OK' || res.nivel === 'FALTA' || res.nivel === 'AVISO') && typeof res.texto === 'string') lg = res;
+  } catch {
+    // falha do verificador vira aviso
+  }
+  add(lg.nivel, 'EXECUTOR_LOGIN', lg.texto);
+
+  const locks = acharGitLocks(repo);
+  const locksLista = locks.slice(0, 3).join(', ') + (locks.length > 3 ? ` e mais ${locks.length - 3}` : '');
+  confere('GIT_LOCK', locks.length ? `arquivo .lock em .git: ${locksLista}` : '', 'nenhum .lock em .git');
+
+  const arv = estadoArvore(repo);
+  const arvLista = arv.arquivos.slice(0, 3).join(', ') + (arv.arquivos.length > 3 ? ` e mais ${arv.arquivos.length - 3}` : '');
+  if (arv.tipo === 'conteudo') add('FALTA', 'ARVORE_SUJA', `arvore suja por conteudo: ${arvLista}`);
+  else if (arv.tipo === 'eol') add('AVISO', 'ARVORE_SUJA', `so fim de linha modificado (${arvLista}); rode git -C notebus restore .`);
+  else add('OK', 'ARVORE_SUJA', 'arvore limpa');
+
   const { branch, commit } = c.base ?? {};
   if (typeof branch !== 'string' || typeof commit !== 'string' || !HEX.test(commit)) {
     add('FALTA', 'BASE_VELHA', 'base.branch ou base.commit ausente ou invalido');
@@ -116,7 +234,6 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
   const suites = (Array.isArray(c.comandos_validacao) ? c.comandos_validacao : []).filter((x) => typeof x === 'string' && ehSuiteInteira(x));
   confere('SUITE_INTEIRA', suites.length ? `suite inteira no worker: ${suites.join(' | ')}` : '', 'nenhum comando de suite inteira', manual ? 'AVISO' : 'FALTA');
 
-  const harness = c.executor?.harness;
   const todos = (Array.isArray(c.comandos_validacao) ? c.comandos_validacao : []).filter((x) => typeof x === 'string');
   const negados = todos.filter((x) => !comandoLiberado(harness, x));
   const negLista = negados.slice(0, 3).join(' | ') + (negados.length > 3 ? ` e mais ${negados.length - 3}` : '');
@@ -131,8 +248,23 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
   const semLista = semG06.slice(0, 3).join(', ') + (semG06.length > 3 ? ` e mais ${semG06.length - 3}` : '');
   confere('TOOLS_AGENTS_SEM_EXCECAO', semG06.length ? `sem excecao G06: ${semLista}` : '', 'nenhum arquivo de tools/agents sem excecao G06');
 
-  const workers = lerAtivasSemApagar(raiz, '_trava', agora).length;
+  const ativas = lerAtivasSemApagar(raiz, '_trava', agora);
+  const workers = ativas.length;
   confere('TRAVA_CHEIA', workers >= MAX_DESPACHOS ? `${workers} despachos ativos (maximo ${MAX_DESPACHOS})` : '', `${workers} despacho(s) ativo(s)`);
+
+  const meusArquivos = (Array.isArray(c.arquivos_permitidos) ? c.arquivos_permitidos : []).filter((x) => typeof x === 'string');
+  const dirContratos = path.dirname(contrato);
+  const emUso = [];
+  for (const t of ativas) {
+    if (!t?.id || t.id === id) continue;
+    const outros = arquivosDeAtivo(raiz, dirContratos, t.id);
+    for (const meu of meusArquivos) {
+      if (outros.some((o) => sobrepoe(meu, o))) emUso.push(`${barra(meu)} (${t.id})`);
+    }
+  }
+  const emUsoUnicos = [...new Set(emUso)];
+  const usoLista = emUsoUnicos.slice(0, 3).join(', ') + (emUsoUnicos.length > 3 ? ` e mais ${emUsoUnicos.length - 3}` : '');
+  confere('ARQUIVO_EM_USO', emUsoUnicos.length ? `arquivo em uso por despacho ativo: ${usoLista}` : '', 'nenhum arquivo em comum com despacho ativo');
   const gates = lerAtivasSemApagar(raiz, '_trava-gate', agora).length;
   confere('GATE_OCUPADO', gates ? 'ha gate ativo; o gate espera a vez' : '', 'nenhum gate ativo', 'AVISO');
 
@@ -188,10 +320,12 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
         add('FALTA', 'ACEITE_NA_BASE', `${a.destino} ja existe na base: o aceite nao pode sobrescrever arquivo rastreado`);
         continue;
       }
-      const r = rodarNaBase({ contrato: c, aceite: a, repo, raiz });
-      if (r.estado === 'vermelho') add('OK', 'ACEITE_VERMELHO', `${a.destino} falha na base (${r.resumo})`);
-      else if (r.estado === 'verde') add('FALTA', 'ACEITE_JA_PASSA', `${a.destino} ja passa na base: o contrato pede o que ja existe`);
-      else add('FALTA', 'ACEITE_NAO_RODOU', `${a.destino} nao rodou na base: ${r.resumo}`);
+      if (rodarAceite) {
+        const r = rodarNaBase({ contrato: c, aceite: a, repo, raiz });
+        if (r.estado === 'vermelho') add('OK', 'ACEITE_VERMELHO', `${a.destino} falha na base (${r.resumo})`);
+        else if (r.estado === 'verde') add('FALTA', 'ACEITE_JA_PASSA', `${a.destino} ja passa na base: o contrato pede o que ja existe`);
+        else add('FALTA', 'ACEITE_NAO_RODOU', `${a.destino} nao rodou na base: ${r.resumo}`);
+      }
     }
   }
 

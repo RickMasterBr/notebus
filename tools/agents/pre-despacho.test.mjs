@@ -41,7 +41,7 @@ const roda = (amb, args, envExtra = {}) => {
   const r = spawnSync(process.execPath, [PROGRAMA, ...args, '--raiz', amb.raiz, '--docs', amb.docs, '--repo', amb.repo, '--schemas', SCHEMAS], {
     encoding: 'utf8',
     timeout: 180000,
-    env: { ...process.env, PREDESPACHO_PROCESSOS_TESTE: '', ...envExtra },
+    env: { ...process.env, PREDESPACHO_PROCESSOS_TESTE: '', PREDESPACHO_LOGIN_TESTE: 'OK:claude com login valido', ...envExtra },
   });
   return { code: r.status, linhas: r.stdout.split('\n').filter(Boolean), err: r.stderr };
 };
@@ -160,7 +160,7 @@ test('uso errado sai com 2 e uma linha FALHA <codigo> <texto>', () => {
 
 test('cor (infra-19): NOTEBUS_COR=1 pinta e abre linhas em branco; NOTEBUS_COR=0 fica como sempre; o texto e o mesmo', () => {
   const amb = ambiente();
-  const sai = (cor) => spawnSync(process.execPath, [PROGRAMA, 'tarefa-x', '--raiz', amb.raiz, '--docs', amb.docs, '--repo', amb.repo, '--schemas', SCHEMAS], { encoding: 'utf8', timeout: 180000, env: { ...process.env, PREDESPACHO_PROCESSOS_TESTE: '', NOTEBUS_COR: cor, NO_COLOR: '', TERM: 'xterm' } }).stdout;
+  const sai = (cor) => spawnSync(process.execPath, [PROGRAMA, 'tarefa-x', '--raiz', amb.raiz, '--docs', amb.docs, '--repo', amb.repo, '--schemas', SCHEMAS], { encoding: 'utf8', timeout: 180000, env: { ...process.env, PREDESPACHO_PROCESSOS_TESTE: '', PREDESPACHO_LOGIN_TESTE: 'OK:claude com login valido', NOTEBUS_COR: cor, NO_COLOR: '', TERM: 'xterm' } }).stdout;
   const com = sai('1');
   const sem = sai('0');
   const limpo = (t) => t.replace(/\x1b\[[0-9;]*m/g, '');
@@ -170,5 +170,24 @@ test('cor (infra-19): NOTEBUS_COR=1 pinta e abre linhas em branco; NOTEBUS_COR=0
   assert.deepEqual(limpo(com).split('\n').filter(Boolean), sem.split('\n').filter(Boolean));
   assert.match(limpo(com), /\n\nPRONTO\n$/);
   assert.ok(!sem.includes('\n\n'), 'sem linhas em branco com NOTEBUS_COR=0');
+  rmSync(amb.tmp, { recursive: true, force: true });
+});
+
+test('pre-voo na CLI: EXECUTOR_LOGIN e GIT_LOCK reprovam com 1; AVISO de login sai com 0', () => {
+  const amb = ambiente();
+  const av = roda(amb, ['tarefa-x'], { PREDESPACHO_LOGIN_TESTE: 'AVISO:agy sem conferencia' });
+  assert.equal(av.code, 0, av.linhas.join('\n'));
+  assert.ok(av.linhas.some((l) => l === 'AVISO EXECUTOR_LOGIN agy sem conferencia'));
+  assert.equal(av.linhas.at(-1), 'PRONTO');
+
+  const fl = roda(amb, ['tarefa-x'], { PREDESPACHO_LOGIN_TESTE: 'FALTA:claude sem login' });
+  assert.equal(fl.code, 1);
+  assert.ok(fl.linhas.some((l) => l === 'FALTA EXECUTOR_LOGIN claude sem login'));
+  assert.equal(fl.linhas.at(-1), 'NAO PRONTO');
+
+  writeFileSync(path.join(amb.repo, '.git', 'index.lock'), '');
+  const lk = roda(amb, ['tarefa-x']);
+  assert.equal(lk.code, 1);
+  assert.ok(lk.linhas.some((l) => l.startsWith('FALTA GIT_LOCK ')));
   rmSync(amb.tmp, { recursive: true, force: true });
 });

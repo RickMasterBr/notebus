@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -461,5 +461,64 @@ test('cor (infra-19): NOTEBUS_COR=1 pinta o resumo e abre linha em branco; NOTEB
   assert.deepEqual(limpo(com).split('\n').filter(Boolean), sem.split('\n').filter(Boolean));
   assert.ok(limpo(com).startsWith('\n'), 'linha em branco antes do resumo');
   assert.ok(!sem.startsWith('\n'));
+  limpa(amb);
+});
+
+const ambienteComRepo = () => {
+  const amb = ambiente();
+  const repo = path.join(amb.tmp, 'repo');
+  mkdirSync(repo);
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-C', repo, ...args], { encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  writeFileSync(path.join(repo, 'a.txt'), 'a\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'base');
+  const commit = git('rev-parse', 'HEAD');
+  const raiz = comGate(amb);
+  const cab = {
+    id: 'tarefa-x', modo: 'agente normal', executor: { harness: 'claude', modelo: 'sonnet' }, base: { branch: 'main', commit }, pista: 'pista-x',
+    arquivos_permitidos: ['a.txt'], areas_autorizadas: [], comandos_validacao: ['node --test a.test.mjs'],
+    limites: { turnos: 20, minutos: 20 }, criterios: ['C1 um'],
+  };
+  writeFileSync(path.join(amb.docs, 'v1', 'contratos', 'tarefa-x.md'), `# c\n\n\`\`\`json contrato\n${JSON.stringify(cab, null, 2)}\n\`\`\`\n\n## 10. Formato de entrega\nCopie palavra por palavra.\n`);
+  return { ...amb, repo, raiz, commit };
+};
+
+test('pre-despacho automatico no rodar: modo real sem RODAR_DISPATCH_TESTE barra FALTA GIT_LOCK sem criar pasta', () => {
+  const amb = ambienteComRepo();
+  writeFileSync(path.join(amb.repo, '.git', 'index.lock'), '');
+  const r = spawnSync(
+    process.execPath,
+    [RODAR, 'tarefa-x', '--sim', '--raiz', amb.raiz, '--docs', amb.docs, '--repo', amb.repo, '--schemas', SCHEMAS, '--gate-vigente', amb.vigente],
+    { encoding: 'utf8', timeout: 180000, env: { ...process.env, PREDESPACHO_PROCESSOS_TESTE: '', PREDESPACHO_LOGIN_TESTE: 'OK:claude ok' } },
+  );
+  const out = `${r.stdout}${r.stderr}`;
+  assert.equal(r.status, 1, out);
+  assert.match(out, /FALTA GIT_LOCK /);
+  assert.match(out, /NAO PRONTO/);
+  assert.doesNotMatch(out, /ENTER para despachar/);
+  assert.ok(!existsSync(path.join(amb.raiz, '_despacho')));
+  assert.ok(!existsSync(path.join(amb.raiz, 'pistas')));
+  limpa(amb);
+});
+
+test('pre-despacho no rodar com RODAR_COM_PREDESPACHO: bloqueia FALTA, passa com --sem-predespacho e imprime AVISO ao seguir', () => {
+  const amb = ambienteComRepo();
+  const baseEnv = { RODAR_COM_PREDESPACHO: '1', PREDESPACHO_PROCESSOS_TESTE: '', PREDESPACHO_LOGIN_TESTE: 'OK:claude ok' };
+  writeFileSync(path.join(amb.repo, 'a.txt'), 'sujo\n');
+  const bloqueado = rodar(amb, ['tarefa-x', '--sim', '--repo', amb.repo], { raiz: amb.raiz, env: baseEnv });
+  assert.equal(bloqueado.code, 1, bloqueado.out);
+  assert.match(bloqueado.out, /FALTA ARVORE_SUJA /);
+  assert.equal(bloqueado.chamadas.length, 0);
+
+  const pulou = rodar(amb, ['tarefa-x', '--sim', '--sem-predespacho', '--repo', amb.repo], { raiz: amb.raiz, env: baseEnv });
+  assert.equal(pulou.code, 0, pulou.out);
+  assert.equal(pulou.chamadas.length, 1);
+
+  writeFileSync(path.join(amb.repo, 'a.txt'), 'a\n');
+  const avisou = rodar(amb, ['tarefa-x', '--sim', '--repo', amb.repo], { raiz: amb.raiz, env: { ...baseEnv, PREDESPACHO_PROCESSOS_TESTE: 'Code.exe' } });
+  assert.equal(avisou.code, 0, avisou.out);
+  assert.match(avisou.out, /AVISO EDITOR_ABERTO /);
+  assert.equal(avisou.chamadas.length, 2);
   limpa(amb);
 });

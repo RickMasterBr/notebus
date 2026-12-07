@@ -36,11 +36,17 @@ const principal = (argv) => {
   const schemas = path.resolve(o.schemas ?? path.join(docs, 'v1', 'infra', 'modelos'));
   const contrato = path.join(docs, 'v1', 'contratos', `${id}.md`);
   if (!existsSync(contrato)) throw new RodarErro('CONTRATO_AUSENTE', `contrato nao encontrado: ${contrato}`);
-  // PREDESPACHO_PROCESSOS_TESTE: gancho so de teste (nomes separados por virgula; vazio = nenhum processo)
+  // PREDESPACHO_PROCESSOS_TESTE e PREDESPACHO_LOGIN_TESTE: ganchos so de teste
   const processos = process.env.PREDESPACHO_PROCESSOS_TESTE !== undefined
     ? () => process.env.PREDESPACHO_PROCESSOS_TESTE.split(',').filter(Boolean)
     : undefined;
-  const linhas = conferir({ contrato, schemaPath: path.join(schemas, 'contrato.schema.json'), raiz, repo, manual: !!o.manual, ...(processos && { processos }) });
+  const login = process.env.PREDESPACHO_LOGIN_TESTE
+    ? () => {
+        const i = process.env.PREDESPACHO_LOGIN_TESTE.indexOf(':');
+        return { nivel: process.env.PREDESPACHO_LOGIN_TESTE.slice(0, i), texto: process.env.PREDESPACHO_LOGIN_TESTE.slice(i + 1) };
+      }
+    : undefined;
+  const linhas = conferir({ contrato, schemaPath: path.join(schemas, 'contrato.schema.json'), raiz, repo, manual: !!o.manual, ...(processos && { processos }), ...(login && { login }) });
   const so = modo({ isTTY: process.stdout.isTTY, env: process.env });
   if (so.humano) console.log();
   for (const l of linhas) console.log(colorirSaida(ascii(formatar(l)), so.cor));

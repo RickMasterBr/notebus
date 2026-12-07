@@ -38,7 +38,7 @@ const escreve = (amb, mudar = {}, extra = '') => {
   };
   writeFileSync(amb.arquivo, `# c\n\n\`\`\`json contrato\n${JSON.stringify(cab, null, 2)}\n\`\`\`\n${SECAO10}${extra}`);
 };
-const rodar = (amb) => conferir({ contrato: amb.arquivo, schemaPath: SCHEMA, raiz: amb.raiz, repo: amb.repo, agora: 1000, processos: () => [] });
+const rodar = (amb) => conferir({ contrato: amb.arquivo, schemaPath: SCHEMA, raiz: amb.raiz, repo: amb.repo, agora: 1000, processos: () => [], login: () => ({ nivel: 'OK', texto: 'login valido' }) });
 const nivel = (linhas, codigo) => linhas.filter((l) => l.codigo === codigo).map((l) => l.nivel);
 const linha = (linhas, codigo) => linhas.find((l) => l.codigo === codigo);
 const agy = { executor: { harness: 'agy', modelo: 'm' } };

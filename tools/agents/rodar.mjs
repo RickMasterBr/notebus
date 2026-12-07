@@ -7,6 +7,7 @@ import { lerContrato, ContratoErro } from './lib/contrato.mjs';
 import { StringDecoder } from 'node:string_decoder';
 import { modo, pintar, colorirSaida, filtroLinhas } from './lib/cor.mjs';
 import { RodarErro, parseId, caminhosPadrao, lerCommitVigente, caminhoGate, resumoAntes, resumoFinal, motivoDe, LEIA_ME, ARQUIVOS_GUARDADOS, caminhosRegistro, lerPct, pastaLivre } from './lib/rodar.mjs';
+import { conferir, formatar, veredito as vereditoPre } from './lib/predespacho.mjs';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 // toda saida e ASCII: o PowerShell do Rick mostra acento mal
@@ -20,8 +21,8 @@ const imprime = (s, branco = false) => {
   console.log(colorirSaida(ascii(s), m.cor));
 };
 
-const COM_VALOR = ['--raiz', '--docs', '--schemas', '--gate-vigente', '--harness-falso', '--gate-falso', '--pct', '--csv', '--registros'];
-const SEM_VALOR = ['--sim', '--dry-run', '--so-estatico', '--sem-registro'];
+const COM_VALOR = ['--raiz', '--docs', '--repo', '--schemas', '--gate-vigente', '--harness-falso', '--gate-falso', '--pct', '--csv', '--registros'];
+const SEM_VALOR = ['--sim', '--dry-run', '--so-estatico', '--sem-registro', '--sem-predespacho'];
 
 const lerArgs = (argv) => {
   const o = { posicionais: [] };
@@ -34,7 +35,7 @@ const lerArgs = (argv) => {
     } else if (a.startsWith('--')) throw new RodarErro('USO', `flag desconhecida: ${a}`);
     else o.posicionais.push(a);
   }
-  if (o.posicionais.length !== 1) throw new RodarErro('USO', 'uso: rodar <id> [--sim] [--dry-run] [--so-estatico] [--sem-registro] [--pct n]');
+  if (o.posicionais.length !== 1) throw new RodarErro('USO', 'uso: rodar <id> [--sim] [--dry-run] [--so-estatico] [--sem-registro] [--sem-predespacho] [--pct n]');
   if (o.pct !== undefined && !Number.isInteger(lerPct(o.pct))) throw new RodarErro('USO', '--pct pede um numero de 0 a 100');
   return o;
 };
@@ -140,7 +141,7 @@ const registrar = async (o, { id, contrato, raiz, docs }) => {
 const principal = async (argv) => {
   const o = lerArgs(argv);
   const id = parseId(o.posicionais[0]);
-  const repo = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: aqui, encoding: 'utf8' }).trim();
+  const repo = path.resolve(o.repo ?? execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: aqui, encoding: 'utf8' }).trim());
   const raiz = path.resolve(o.raiz ?? path.dirname(repo));
   const pad = caminhosPadrao({ raiz });
   const docs = o.docs ? path.resolve(o.docs) : pad.docs;
@@ -167,6 +168,36 @@ const principal = async (argv) => {
     gateCommit = lerCommitVigente(readFileSync(vigente, 'utf8'));
     gate = caminhoGate(raiz, gateCommit);
     if (!existsSync(gate)) throw new RodarErro('GATE_AUSENTE', `gate nao encontrado: ${gate}`);
+  }
+
+  const comPre = !o['sem-predespacho'] && (!process.env.RODAR_DISPATCH_TESTE || process.env.RODAR_COM_PREDESPACHO === '1');
+  if (comPre) {
+    const processos = process.env.PREDESPACHO_PROCESSOS_TESTE !== undefined
+      ? () => process.env.PREDESPACHO_PROCESSOS_TESTE.split(',').filter(Boolean)
+      : undefined;
+    const login = process.env.PREDESPACHO_LOGIN_TESTE
+      ? () => {
+          const i = process.env.PREDESPACHO_LOGIN_TESTE.indexOf(':');
+          return { nivel: process.env.PREDESPACHO_LOGIN_TESTE.slice(0, i), texto: process.env.PREDESPACHO_LOGIN_TESTE.slice(i + 1) };
+        }
+      : undefined;
+    const bruto = conferir({
+      contrato,
+      schemaPath: path.join(schemas, 'contrato.schema.json'),
+      raiz,
+      repo,
+      rodarAceite: false,
+      ...(processos && { processos }),
+      ...(login && { login }),
+    });
+    const linhas = o['gate-falso'] || o['gate-vigente'] ? bruto.filter((l) => l.codigo !== 'GATE_VIGENTE_AUSENTE') : bruto;
+    const v = vereditoPre(linhas);
+    for (const l of linhas) if (l.nivel === 'FALTA' || l.nivel === 'AVISO') imprime(formatar(l));
+    if (v.codigo !== 0) {
+      imprime(v.texto);
+      leitor?.close();
+      return 1;
+    }
   }
 
   imprime(resumoAntes(cab, { gateCommit }), true);
