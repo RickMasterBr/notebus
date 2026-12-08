@@ -4,6 +4,8 @@ import { TargetGlyph } from "./Glyphs";
 import type { RouteStopVariant } from "./componentRules";
 import { pressedStyle } from "./pressed";
 
+const ROW_BORDER = 1.5;
+
 export interface RouteStopRowProps {
   name: string;
   time?: string | null;
@@ -103,7 +105,7 @@ export function RouteStopRow({
     ? {
         backgroundColor: colors.highlight,
         borderColor: colors.accent,
-        borderWidth: 1.5,
+        borderWidth: ROW_BORDER,
       }
     : styles.rowBorderDefault;
 
@@ -148,7 +150,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   rowBorderDefault: {
-    borderWidth: 1.5,
+    borderWidth: ROW_BORDER,
     borderColor: "transparent",
   },
   timelineCol: {
@@ -160,14 +162,14 @@ const styles = StyleSheet.create({
   },
   timelineTrackTop: {
     position: "absolute",
-    top: 0,
+    top: -ROW_BORDER,
     bottom: "50%",
     width: 4,
   },
   timelineTrackBottom: {
     position: "absolute",
     top: "50%",
-    bottom: 0,
+    bottom: -ROW_BORDER,
     width: 4,
   },
   circle: {
