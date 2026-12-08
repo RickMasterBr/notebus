@@ -10,6 +10,7 @@ import { resolverExecutavel, comandoParaSpawn } from './executavel.mjs';
 
 const HEX = /^[0-9a-f]{7,40}$/i;
 const barra = (p) => p.replace(/\\/g, '/');
+const ascii = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7E]/g, '?');
 
 // lista fechada do agy (A48); npm run test e negado
 // node --test (D-517): um so arquivo; pasta sem ponto, entao .. nao casa
@@ -36,7 +37,84 @@ const gitLer = (repo, args) => {
 };
 
 const SUITE_PASTA = /(^|\s)["']?(\.\/)?tools\/agents\/?["']?(\s|$)/;
-const ehSuiteInteira = (cmd) => cmd.includes('**') || SUITE_PASTA.test(barra(cmd));
+const ehArquivoTesteOuJs = (t) => !t.includes('*') && /\.(?:[cm]?[jt]s|tsx?)$/i.test(t);
+const tokenizar = (cmd) => (barra(cmd).trim().match(/(?:"[^"]*"|'[^']*'|\S+)/g) ?? []).map((t) => t.replace(/^['"]|['"]$/g, ''));
+
+const argsPosicionais = (tokens, flagsComValor) => {
+  const out = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t === '--') continue;
+    if (t.startsWith('-')) {
+      if (!t.includes('=') && flagsComValor.has(t)) i++;
+      continue;
+    }
+    out.push(t);
+  }
+  return out;
+};
+
+const NODE_TEST_VAL = new Set(['--test-name-pattern', '--test-reporter', '--test-reporter-destination', '--test-concurrency', '--test-timeout', '--test-skip-pattern', '--import', '-r', '--require', '--loader']);
+const NPM_TEST_VAL = new Set(['-w', '--workspace', '--reporter', '-t', '--testNamePattern', '--project', '--config', '-c', '--dir', '--root']);
+const VITEST_VAL = new Set(['-c', '--config', '--dir', '--root', '-t', '--testNamePattern', '--project', '--reporter', '--pool', '--environment', '--bail', '--retry']);
+
+const ehSuiteInteira = (cmd) => {
+  const c = barra(cmd).trim();
+  if (c.includes('**') || SUITE_PASTA.test(c)) return true;
+  const tokens = tokenizar(c);
+  if (!tokens.length) return false;
+  if (tokens[0] === 'node' && tokens.includes('--test')) {
+    const idx = tokens.indexOf('--test');
+    const pos = argsPosicionais(tokens.slice(idx + 1), NODE_TEST_VAL);
+    return pos.length === 0 || !pos.every(ehArquivoTesteOuJs);
+  }
+  if (/^npm\s+(?:test|t|run\s+test)(?:\s|$)/i.test(c)) {
+    if (tokens.includes('--workspaces') || tokens.includes('-ws')) return true;
+    const inicio = tokens[1] === 'run' ? 3 : 2;
+    const pos = argsPosicionais(tokens.slice(inicio), NPM_TEST_VAL);
+    return pos.length === 0 || !pos.every(ehArquivoTesteOuJs);
+  }
+  if (/^(?:npx\s+)?vitest(?:\s|$)/i.test(c)) {
+    let inicio = tokens[0] === 'npx' ? 2 : 1;
+    if (['run', 'watch', 'related', 'bench'].includes(tokens[inicio])) inicio++;
+    else if (tokens[inicio] === 'typecheck') return false;
+    const pos = argsPosicionais(tokens.slice(inicio), VITEST_VAL);
+    return pos.length === 0 || !pos.every(ehArquivoTesteOuJs);
+  }
+  return false;
+};
+
+const ehComandoProibido = (cmd) => /^\s*git\s+(?:status|diff)(?:\s|$)/i.test(cmd) || /\bMeasure-Command\b/i.test(cmd);
+const RE_MOBILIS = /(?:dados|referencias)[/\\]mobilis/i;
+const semComentarios = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+const CONTROLE_NOMES = ['.claude/settings.json', '.claude/settings.local.json', '.agents/hooks.json', 'opencode.json', 'autorizacao.json', 'tools/agents/hooks/'];
+
+const checarItensSecao10 = (secao10, criterios) => {
+  const blocos = [...secao10.matchAll(/```json\s*\r?\n([\s\S]*?)```/gi)].map((m) => m[1]).filter((b) => /"itens"\s*:|"criterio"\s*:/.test(b));
+  let raw = blocos[0];
+  if (raw === undefined) {
+    const idx = secao10.search(/"itens"\s*:\s*\[/);
+    if (idx < 0) return '';
+    raw = secao10.slice(idx);
+  }
+  let obj = null;
+  for (const cand of [raw.trim(), `{${raw.trim().replace(/,\s*$/, '')}}`]) {
+    try {
+      obj = JSON.parse(cand);
+      break;
+    } catch {
+      // tenta formato fragmentado
+    }
+  }
+  if (!obj || !Array.isArray(obj.itens)) return 'bloco json itens da secao 10 malformado';
+  const esperados = Array.isArray(criterios) ? criterios : [];
+  const achados = obj.itens.map((x) => x?.criterio);
+  if (achados.length !== esperados.length) return `secao 10 tem ${achados.length} item(ns), mas criterios tem ${esperados.length}`;
+  for (let i = 0; i < esperados.length; i++) {
+    if (achados[i] !== esperados[i]) return `item ${i + 1} da secao 10 difere de criterios[${i}] do cabecalho`;
+  }
+  return '';
+};
 
 const leOTexto = (repo, c) => {
   const permitidos = new Set(c.arquivos_permitidos.filter((x) => typeof x === 'string').map(barra));
@@ -232,21 +310,64 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
   }
 
   const suites = (Array.isArray(c.comandos_validacao) ? c.comandos_validacao : []).filter((x) => typeof x === 'string' && ehSuiteInteira(x));
-  confere('SUITE_INTEIRA', suites.length ? `suite inteira no worker: ${suites.join(' | ')}` : '', 'nenhum comando de suite inteira', manual ? 'AVISO' : 'FALTA');
+  confere('SUITE_INTEIRA', suites.length ? `suite inteira no worker: ${ascii(suites.join(' | '))}` : '', 'nenhum comando de suite inteira', manual ? 'AVISO' : 'FALTA');
 
   const todos = (Array.isArray(c.comandos_validacao) ? c.comandos_validacao : []).filter((x) => typeof x === 'string');
+  const proibidos = todos.filter(ehComandoProibido);
+  const proLista = proibidos.slice(0, 3).map(ascii).join(' | ') + (proibidos.length > 3 ? ` e mais ${proibidos.length - 3}` : '');
+  confere('COMANDO_CABECALHO_PROIBIDO', proibidos.length ? `comando proibido no cabecalho (G04/E-03): ${proLista}` : '', 'nenhum git status, git diff ou Measure-Command nos comandos', manual ? 'AVISO' : 'FALTA');
+
   const negados = todos.filter((x) => !comandoLiberado(harness, x));
-  const negLista = negados.slice(0, 3).join(' | ') + (negados.length > 3 ? ` e mais ${negados.length - 3}` : '');
+  const negLista = negados.slice(0, 3).map(ascii).join(' | ') + (negados.length > 3 ? ` e mais ${negados.length - 3}` : '');
   confere('PERMISSAO_DO_EXECUTOR', negados.length ? `comando fora da permissao do ${harness}: ${negLista}` : '', `comandos dentro da permissao do ${harness}`);
 
   // mesma regra do gate (estaticas.mjs): G06 cobre arquivo exato ou pasta terminada em /
   const g06 = (Array.isArray(c.excecoes_gate) ? c.excecoes_gate : []).filter((e) => e?.verificacao === 'G06' && typeof e.caminho === 'string').map((e) => barra(e.caminho));
-  const semG06 = (Array.isArray(c.arquivos_permitidos) ? c.arquivos_permitidos : [])
-    .filter((x) => typeof x === 'string')
-    .map(barra)
-    .filter((p) => p.startsWith('tools/agents/') && !g06.some((e) => (e.endsWith('/') ? p.startsWith(e) : p === e)));
+  const permitidos = (Array.isArray(c.arquivos_permitidos) ? c.arquivos_permitidos : []).filter((x) => typeof x === 'string').map(barra);
+  const semG06 = permitidos.filter((p) => p.startsWith('tools/agents/') && !g06.some((e) => (e.endsWith('/') ? p.startsWith(e) : p === e)));
   const semLista = semG06.slice(0, 3).join(', ') + (semG06.length > 3 ? ` e mais ${semG06.length - 3}` : '');
-  confere('TOOLS_AGENTS_SEM_EXCECAO', semG06.length ? `sem excecao G06: ${semLista}` : '', 'nenhum arquivo de tools/agents sem excecao G06');
+  confere('TOOLS_AGENTS_SEM_EXCECAO', semG06.length ? `sem excecao G06: ${ascii(semLista)}` : '', 'nenhum arquivo de tools/agents sem excecao G06');
+
+  const permitidosNorm = permitidos.map((p) => p.replace(/\/+$/, ''));
+
+  const achadosMobilis = [];
+  for (const p of permitidosNorm) if (!p.startsWith('tools/mobilis-seed/') && RE_MOBILIS.test(p)) achadosMobilis.push(p);
+  for (const cmd of todos) if (RE_MOBILIS.test(barra(cmd))) achadosMobilis.push(cmd);
+  for (const a of lerAceites(c, contrato)) {
+    if (!barra(a.destino).startsWith('tools/mobilis-seed/') && existsSync(a.origem)) {
+      if (RE_MOBILIS.test(semComentarios(readFileSync(a.origem, 'utf8')))) achadosMobilis.push(a.destino);
+    }
+  }
+  if (typeof commit === 'string' && HEX.test(commit)) {
+    for (const arq of permitidosNorm) {
+      if (!/\.(?:test|spec)\.[^/]+$/i.test(arq) || arq.startsWith('tools/mobilis-seed/')) continue;
+      try {
+        const conteudo = gitLer(repo, ['show', `${commit}:${arq}`]);
+        if (RE_MOBILIS.test(semComentarios(conteudo))) achadosMobilis.push(arq);
+      } catch {
+        // arquivo novo ou base inexistente
+      }
+    }
+  }
+  const mobUnicos = [...new Set(achadosMobilis)].map(ascii);
+  confere('DADOS_MOBILIS_NO_TESTE', mobUnicos.length ? `dados/mobilis em teste proibido (D-091): ${mobUnicos.slice(0, 3).join(', ')}` : '', 'nenhum uso de dados/mobilis em teste', manual ? 'AVISO' : 'FALTA');
+
+  const fontesControle = [];
+  for (const a of lerAceites(c, contrato)) {
+    if (existsSync(a.origem)) fontesControle.push(barra(readFileSync(a.origem, 'utf8')).toLowerCase());
+  }
+  if (typeof commit === 'string' && HEX.test(commit)) {
+    for (const arq of permitidosNorm) {
+      if (!/\.(?:test|spec)\.[^/]+$/i.test(arq) || arq.endsWith('/') || !arq) continue;
+      try {
+        fontesControle.push(barra(gitLer(repo, ['show', `${commit}:${arq}`])).toLowerCase());
+      } catch {
+        // arquivo novo ou base inexistente
+      }
+    }
+  }
+  const citadosControle = CONTROLE_NOMES.filter((n) => fontesControle.some((f) => f.includes(n)));
+  confere('NOME_DE_CONTROLE', citadosControle.length ? `arquivo de teste cita nome de CONTROLE (${citadosControle.slice(0, 3).join(', ')}); de mensagem de commit pronta sem esse nome (A29)` : '', 'nenhum nome de CONTROLE citado em teste', 'AVISO');
 
   const ativas = lerAtivasSemApagar(raiz, '_trava', agora);
   const workers = ativas.length;
@@ -334,6 +455,9 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
   const fim = resto.slice(1).search(/^## 11\./m);
   const secao10 = fim < 0 ? resto : resto.slice(0, fim + 1);
   confere('SEM_FRASE_CRITERIOS', /palavra por palavra/i.test(secao10) ? '' : 'a secao ## 10. do contrato falta ou nao manda copiar os criterios palavra por palavra', 'a secao ## 10. manda copiar os criterios palavra por palavra', manual ? 'AVISO' : 'FALTA');
+  const erroItens = checarItensSecao10(secao10, c.criterios);
+  const semBloco = !/"itens"\s*:\s*\[/.test(secao10) && !/```json[\s\S]*?(?:"itens"|"criterio")\s*:[\s\S]*?```/i.test(secao10);
+  confere('ITENS_DO_CONTRATO', erroItens, semBloco ? 'secao 10 sem bloco itens explicito' : 'itens da secao 10 batem com criterios do cabecalho', manual ? 'AVISO' : 'FALTA');
 
   let nomes = [];
   try {

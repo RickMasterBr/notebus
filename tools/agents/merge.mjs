@@ -8,6 +8,7 @@ import { lerContrato, ContratoErro } from './lib/contrato.mjs';
 import { planejar } from './lib/despacho.mjs';
 import { removerJuncao } from './lib/juncao.mjs';
 import { controleDoDispatch, ehControle } from './lib/descarte.mjs';
+import { lerAtivasSemApagar } from './lib/trava.mjs';
 
 class Falha extends Error {
   constructor(codigo, texto, saida, linhas = []) {
@@ -53,7 +54,20 @@ const tenta = (cwd, ...args) => {
 
 const imprimeErros = (erros) => erros.map((e) => `${e.caminho || '/'} ${e.codigo} ${e.mensagem}`);
 
-const preCondicoes = ({ o, arquivo, repo, plano }) => {
+const estadoArvore = (repo) => {
+  const r = rodarGit(repo, ['--no-optional-locks', 'status', '--porcelain', '--untracked-files=all']);
+  if (r.status !== 0) throw new Error(`git status falhou: ${(r.stderr || r.error?.message || '').trim()}`);
+  const linhas = r.stdout.replace(/[\r\n]+$/, '').split(/\r?\n/).filter((l) => l.length >= 4);
+  if (!linhas.length) return 'limpa';
+  const soModRastreado = linhas.every((l) => l[0] === ' ' && l[1] === 'M');
+  if (soModRastreado && rodarGit(repo, ['--no-optional-locks', 'diff', '--ignore-cr-at-eol', '--quiet']).status === 0) return 'eol';
+  return 'suja';
+};
+
+const preCondicoes = ({ o, arquivo, repo, raiz, plano }) => {
+  // A32: com despacho ativo a main nao muda (so le as travas; nao apaga nenhuma)
+  const ativas = lerAtivasSemApagar(raiz).map((t) => t.id);
+  if (ativas.length) throw new Falha('DESPACHO_ATIVO', `despacho ativo: ${ativas.join(', ')}; espere o rodar terminar antes de mesclar (A32)`, 2);
   const gatePath = o.gate ? path.resolve(o.gate) : path.join(plano.despachoDir, 'gate.json');
   let gate;
   try {
@@ -69,22 +83,36 @@ const preCondicoes = ({ o, arquivo, repo, plano }) => {
   const sha = createHash('sha256').update(readFileSync(arquivo)).digest('hex');
   if (gate.contrato_sha256 !== sha) throw new Falha('GATE_DE_OUTRO_CONTRATO', 'o contrato mudou depois do gate', 2);
   if (gate.exige_revisor !== false && !o.revisado) throw new Falha('FALTA_REVISOR', 'o gate pede revisor: confirme com --revisado', 2);
-  if (git(repo, 'status', '--porcelain') !== '') throw new Falha('REPO_SUJO', `${repo} tem mudancas nao commitadas`, 2);
+  const arvoreAntes = estadoArvore(repo);
+  if (arvoreAntes === 'suja') throw new Falha('REPO_SUJO', `${repo} tem mudancas nao commitadas`, 2);
   const existe = tenta(repo, 'rev-parse', '--verify', '--quiet', `refs/heads/${o.destino}`) !== null;
   if (o.destino === 'main' && !o['permitir-main']) throw new Falha('DESTINO_PROIBIDO', 'destino main exige --permitir-main', 2);
   if (!existe) throw new Falha('DESTINO_PROIBIDO', `destino inexistente: ${o.destino}`, 2);
   if (o.destino === plano.branch) throw new Falha('DESTINO_PROIBIDO', 'destino igual a branch da tarefa', 2);
   if (branchHead === null) throw new Falha('BRANCH_NAO_EXISTE', plano.branch, 2);
   if (tenta(repo, 'symbolic-ref', '--short', '-q', 'HEAD') !== o.destino) throw new Falha('DESTINO_NAO_ATUAL', `o repositorio nao esta em ${o.destino}; o merge nao faz checkout`, 2);
-  return branchHead;
+  return { branchHead, arvoreAntes };
 };
 
-const unir = ({ repo, plano, mensagem }) => {
+const unir = ({ repo, plano, mensagem, arvoreAntes }) => {
   // pasta de hooks vazia: um hook do repositorio nao roda codigo no merge
   const vazia = mkdtempSync(path.join(tmpdir(), 'merge-hooks-'));
   try {
+    if (arvoreAntes === 'eol') git(repo, 'checkout', '--', '.');
     const r = rodarGit(repo, ['-c', `core.hooksPath=${vazia}`, 'merge', '--no-ff', '-m', mensagem, plano.branch]);
-    if (r.status === 0) return;
+    if (r.status === 0) {
+      if (estadoArvore(repo) === 'eol') {
+        git(repo, 'checkout', '--', '.');
+        if (estadoArvore(repo) === 'eol') {
+          rodarGit(repo, ['-c', `core.hooksPath=${vazia}`, 'add', '--renormalize', '.']);
+          if (rodarGit(repo, ['diff', '--cached', '--quiet']).status !== 0) {
+            const adm = rodarGit(repo, ['-c', `core.hooksPath=${vazia}`, 'commit', '--amend', '--no-edit']);
+            if (adm.status !== 0) throw new Falha('MERGE_FALHOU', `normalizacao eol falhou: ${(adm.stderr || adm.stdout || '').trim().split('\n')[0]}`, 1);
+          }
+        }
+      }
+      return;
+    }
     // sem caminho em conflito a falha e outra (ex.: git sem identidade), e dizer CONFLITO engana
     const emConflito = git(repo, 'ls-files', '-u') !== '';
     if (tenta(repo, 'rev-parse', '-q', '--verify', 'MERGE_HEAD') !== null) git(repo, 'merge', '--abort');
@@ -132,7 +160,7 @@ const principal = (argv) => {
     throw e;
   }
   const plano = planejar(contrato, { raiz, repo });
-  const head = preCondicoes({ o, arquivo, repo, plano });
+  const { branchHead: head, arvoreAntes } = preCondicoes({ o, arquivo, repo, raiz, plano });
 
   const junctions = plano.junctions.map((j) => j.para).filter((p) => lstatSync(p, { throwIfNoEntry: false }));
   if (!o.confirmo) {
@@ -141,7 +169,7 @@ const principal = (argv) => {
   }
 
   const inicio = new Date().toISOString();
-  unir({ repo, plano, mensagem: o.mensagem ?? `merge: ${plano.id}` });
+  unir({ repo, plano, mensagem: o.mensagem ?? `merge: ${plano.id}`, arvoreAntes });
   const commitMerge = git(repo, 'rev-parse', 'HEAD');
   const grava = () => {
     mkdirSync(plano.despachoDir, { recursive: true });

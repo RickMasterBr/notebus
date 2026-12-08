@@ -278,7 +278,7 @@ test('PERMISSAO_DO_EXECUTOR: lista ate 3 comandos e diz e mais N', () => {
 
 test('D-522: agy sem regras de texto fica PRONTO sem AGY_SEM_*; TOOLS_AGENTS_SEM_EXCECAO e FALTA e trunca acima de 3', () => {
   const amb = ambiente();
-  escreve(amb, { executor: exec('agy'), comandos_validacao: ['npm test'] });
+  escreve(amb, { executor: exec('agy'), comandos_validacao: ['npm test --workspace=@notebus/mobile -- src/x.test.ts'] });
   const linhas = rodar(amb);
   assert.deepEqual(nivel(linhas, 'AGY_SEM_REGRA_DE_ESPERA'), []);
   assert.deepEqual(nivel(linhas, 'AGY_SEM_UM_COMANDO'), []);
@@ -495,5 +495,118 @@ test('rodarAceite: false pula rodarNaBase mas mantem origem e destino na base', 
   assert.deepEqual(codigosAceite(semOrig), []);
   rmSync(path.join(amb.tmp, 'x.aceite.test.mjs'));
   assert.deepEqual(codigosAceite(conferir({ contrato: amb.arquivo, schemaPath: SCHEMA, raiz: amb.raiz, repo: amb.repo, agora: AGORA, processos: () => [], login: () => ({ nivel: 'OK', texto: 'ok' }), rodarAceite: false })), ['FALTA ACEITE_ORIGEM']);
+  limpa(amb);
+});
+
+test('SUITE_INTEIRA expandida: npm test, npm test -w, npx vitest run e node --test pasta falham; arquivo exato passa', () => {
+  const amb = ambiente();
+  for (const cmd of [
+    'npm test',
+    'npm run test',
+    'npm test -w packages/domain',
+    'npm test --workspace=@notebus/mobile',
+    'npm test --workspaces -- src/a.test.ts',
+    'npm test -ws -- src/a.test.ts',
+    'npx vitest run',
+    'vitest',
+    'node --test tools/agents/lib',
+    'node --test',
+  ]) {
+    escreve(amb, { comandos_validacao: [cmd] });
+    assert.deepEqual(nivel(rodar(amb), 'SUITE_INTEIRA'), ['FALTA'], cmd);
+    assert.deepEqual(nivel(rodar(amb, { manual: true }), 'SUITE_INTEIRA'), ['AVISO'], cmd);
+  }
+  for (const cmd of [
+    'npm test --workspace=@notebus/mobile -- src/a.test.ts',
+    'npx vitest run -t "caso" src/a.test.ts',
+    'node --test tools/agents/lib/a.test.mjs',
+  ]) {
+    escreve(amb, { comandos_validacao: [cmd] });
+    assert.deepEqual(nivel(rodar(amb), 'SUITE_INTEIRA'), ['OK'], cmd);
+  }
+  limpa(amb);
+});
+
+test('COMANDO_CABECALHO_PROIBIDO: git status, git diff e Measure-Command falham; git log passa', () => {
+  const amb = ambiente();
+  for (const cmd of ['git status --short', 'git diff --name-only main', 'Measure-Command { npm test -- a.test.ts }']) {
+    escreve(amb, { comandos_validacao: [cmd] });
+    assert.deepEqual(nivel(rodar(amb), 'COMANDO_CABECALHO_PROIBIDO'), ['FALTA'], cmd);
+    assert.deepEqual(nivel(rodar(amb, { manual: true }), 'COMANDO_CABECALHO_PROIBIDO'), ['AVISO'], cmd);
+  }
+  escreve(amb, { comandos_validacao: ['node --test tools/y.test.mjs'] });
+  assert.deepEqual(nivel(rodar(amb), 'COMANDO_CABECALHO_PROIBIDO'), ['OK']);
+  limpa(amb);
+});
+
+test('DADOS_MOBILIS_NO_TESTE (A13): ignora comentario, barra codigo em teste/aceite e libera tools/mobilis-seed', () => {
+  const amb = ambiente({
+    arquivos: {
+      'apps/mobile/src/comentario.test.ts': "// privado: `docs/dados/mobilis/x.ts`\nexport const ok = 1;\n",
+      'apps/mobile/src/real.test.ts': "import { readFileSync } from 'node:fs';\nreadFileSync('docs/dados/mobilis/rede.json');\n",
+      'tools/mobilis-seed/src/cli.test.ts': "const p = 'docs/dados/mobilis/rede.json';\n",
+    },
+  });
+  escreve(amb, { arquivos_permitidos: ['apps/mobile/src/comentario.test.ts'] });
+  assert.deepEqual(nivel(rodar(amb), 'DADOS_MOBILIS_NO_TESTE'), ['OK']);
+
+  escreve(amb, { arquivos_permitidos: ['apps/mobile/src/real.test.ts'] });
+  assert.deepEqual(nivel(rodar(amb), 'DADOS_MOBILIS_NO_TESTE'), ['FALTA']);
+  assert.deepEqual(nivel(rodar(amb, { manual: true }), 'DADOS_MOBILIS_NO_TESTE'), ['AVISO']);
+
+  escreve(amb, { arquivos_permitidos: ['tools/mobilis-seed/src/cli.test.ts'] });
+  assert.deepEqual(nivel(rodar(amb), 'DADOS_MOBILIS_NO_TESTE'), ['OK']);
+
+  writeFileSync(path.join(amb.tmp, 'mob.aceite.test.mjs'), "const x = 'dados/mobilis/a.json';\n");
+  escreve(amb, {
+    comandos_validacao: ['node --test apps/mobile/src/mob.aceite.test.mjs'],
+    aceite: [{ origem: 'mob.aceite.test.mjs', destino: 'apps/mobile/src/mob.aceite.test.mjs', comando: 'node --test apps/mobile/src/mob.aceite.test.mjs' }],
+  });
+  assert.deepEqual(nivel(rodar(amb, { rodarAceite: false }), 'DADOS_MOBILIS_NO_TESTE'), ['FALTA']);
+  limpa(amb);
+});
+
+test('NOME_DE_CONTROLE (A29): cita nome de CONTROLE em arquivo de teste ou aceite da AVISO; corpo do contrato e arquivo nao-teste dao OK', () => {
+  const amb = ambiente({
+    arquivos: {
+      'tools/a.test.mjs': "const cfg = 'autorizacao.json';\n",
+      'tools/prod.mjs': "const ref = 'tools/agents/hooks/';\n",
+    },
+  });
+  escreve(amb, { arquivos_permitidos: ['tools/a.test.mjs'] });
+  const porArquivo = rodar(amb);
+  assert.deepEqual(nivel(porArquivo, 'NOME_DE_CONTROLE'), ['AVISO']);
+  assert.equal(veredito(porArquivo).codigo, 0);
+
+  writeFileSync(path.join(amb.tmp, 'ctrl.aceite.test.mjs'), "const ref = 'opencode.json';\n");
+  escreve(amb, {
+    arquivos_permitidos: ['tools/y.mjs'],
+    comandos_validacao: ['node --test tools/ctrl.aceite.test.mjs'],
+    aceite: [{ origem: 'ctrl.aceite.test.mjs', destino: 'tools/ctrl.aceite.test.mjs', comando: 'node --test tools/ctrl.aceite.test.mjs' }],
+  });
+  assert.deepEqual(nivel(rodar(amb, { rodarAceite: false }), 'NOME_DE_CONTROLE'), ['AVISO']);
+
+  escreve(amb, { arquivos_permitidos: ['tools/prod.mjs'] }, `${SECAO10}\n## 7. O que fazer\nNao citar opencode.json nem tools/agents/hooks/ no commit.\n`);
+  assert.deepEqual(nivel(rodar(amb), 'NOME_DE_CONTROLE'), ['OK']);
+  limpa(amb);
+});
+
+test('ITENS_DO_CONTRATO: fragmento itens igual passa; divergente ou malformado falha; sem bloco passa', () => {
+  const amb = ambiente();
+  const comItens = (bloco) => `\n## 10. Formato de entrega\nCopie o criterio palavra por palavra.\n\n\`\`\`json\n${bloco}\n\`\`\`\n\n## 11. Criterios\n`;
+  escreve(amb, { criterios: ['C1 alfa', 'C2 beta'] }, comItens('"itens": [\n  { "criterio": "C1 alfa", "status": "nao_feito", "evidencia": "" },\n  { "criterio": "C2 beta", "status": "nao_feito", "evidencia": "" }\n]'));
+  const ok = rodar(amb);
+  assert.deepEqual(nivel(ok, 'ITENS_DO_CONTRATO'), ['OK']);
+  assert.equal(veredito(ok).codigo, 0);
+
+  escreve(amb, { criterios: ['C1 alfa', 'C2 beta'] }, comItens('"itens": [\n  { "criterio": "C1 alfa", "status": "nao_feito", "evidencia": "" },\n  { "criterio": "C2 outro", "status": "nao_feito", "evidencia": "" }\n]'));
+  assert.deepEqual(nivel(rodar(amb), 'ITENS_DO_CONTRATO'), ['FALTA']);
+  assert.deepEqual(nivel(rodar(amb, { manual: true }), 'ITENS_DO_CONTRATO'), ['AVISO']);
+
+  escreve(amb, { criterios: ['C1 alfa', 'C2 beta'] }, comItens('"itens": [ { "criterio": "C1 alfa"'));
+  assert.deepEqual(nivel(rodar(amb), 'ITENS_DO_CONTRATO'), ['FALTA']);
+
+  escreve(amb, { criterios: ['C1 alfa'] });
+  assert.deepEqual(nivel(rodar(amb), 'ITENS_DO_CONTRATO'), ['OK']);
   limpa(amb);
 });

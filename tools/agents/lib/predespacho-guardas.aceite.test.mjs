@@ -33,7 +33,7 @@ const SECAO10 = '\n## 10. Formato de entrega\nCopie o criterio palavra por palav
 const escreve = (amb, mudar = {}, extra = '') => {
   const cab = {
     id: 'tarefa-x', modo: 'agente normal', executor: { harness: 'claude', modelo: 'm' }, base: { branch: 'main', commit: amb.base },
-    pista: 'pista-x', arquivos_permitidos: ['tools/y.mjs'], comandos_validacao: ['npm test'],
+    pista: 'pista-x', arquivos_permitidos: ['tools/y.mjs'], comandos_validacao: ['npm test --workspace=@notebus/mobile -- src/x.test.ts'],
     limites: { turnos: 20, minutos: 20 }, criterios: ['C1 um'], ...mudar,
   };
   writeFileSync(amb.arquivo, `# c\n\n\`\`\`json contrato\n${JSON.stringify(cab, null, 2)}\n\`\`\`\n${SECAO10}${extra}`);

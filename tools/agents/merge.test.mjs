@@ -349,3 +349,70 @@ test('M7 o codigo apaga a branch so com -d minusculo e nunca com -D', () => {
   assert.match(fonte, /'branch', '-d'/);
   assert.doesNotMatch(fonte, /'-D'|--force|'-f'/);
 });
+
+const poeTrava = (amb, id, extra = {}) => {
+  const dir = path.join(amb.raiz, '_despacho', '_trava');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, `${id}.lock`), JSON.stringify({ id, pid: process.pid, inicio: Date.now(), minutos: 5, ...extra }));
+};
+
+suite('M10 DESPACHO_ATIVO: trava viva de outra tarefa recusa com --confirmo e no dry-run sem mexer em nada', (amb) => {
+  poeTrava(amb, 'outra-tarefa');
+  recusa(amb, 'DESPACHO_ATIVO');
+  const antes = estado(amb);
+  const dry = rodar(amb, []);
+  assert.equal(dry.code, 2, dry.out);
+  assert.match(dry.out, /FALHA DESPACHO_ATIVO\b.*outra-tarefa/);
+  assert.deepEqual(estado(amb), antes);
+  assert.equal(existsSync(path.join(amb.raiz, '_despacho', '_trava', 'outra-tarefa.lock')), true);
+});
+
+suite('M10 DESPACHO_ATIVO: trava viva com o id da propria tarefa tambem recusa', (amb) => {
+  poeTrava(amb, ID);
+  recusa(amb, 'DESPACHO_ATIVO');
+});
+
+suite('M10 DESPACHO_ATIVO: trava de dono morto e trava vencida nao recusam o merge', (amb) => {
+  const morto = spawnSync(process.execPath, ['-e', '0']);
+  poeTrava(amb, 'morta', { pid: morto.pid });
+  poeTrava(amb, 'vencida', { inicio: Date.now() - 60 * 60000, minutos: 5 });
+  const r = rodar(amb, ['--confirmo']);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /mesclado em integ/);
+});
+
+suite('M11 FIM_DE_LINHA (ideia 282): repo sujo so por CRLF passa no dry-run sem limpar e normaliza no --confirmo mesmo quando a branch toca o arquivo; conteudo ainda recusa', (amb) => {
+  writeFileSync(path.join(amb.pista, 'README.md'), 'x\nlinha da tarefa\n');
+  git(amb.pista, 'add', 'README.md');
+  git(amb.pista, 'commit', '-q', '-m', 'tarefa mexe no README');
+  amb.gate({});
+
+  writeFileSync(path.join(amb.repo, 'README.md'), 'x\r\n');
+  const dry = rodar(amb, []);
+  assert.equal(dry.code, 0, dry.out);
+  assert.equal(readFileSync(path.join(amb.repo, 'README.md'), 'utf8'), 'x\r\n');
+
+  writeFileSync(path.join(amb.repo, 'README.md'), 'outro\r\n');
+  recusa(amb, 'REPO_SUJO');
+
+  writeFileSync(path.join(amb.repo, 'README.md'), 'x\r\n');
+  const r = rodar(amb, ['--confirmo']);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(readFileSync(path.join(amb.repo, 'README.md'), 'utf8').replace(/\r\n/g, '\n').trim(), 'x\nlinha da tarefa');
+  assert.equal(git(amb.repo, 'status', '--porcelain'), '');
+});
+
+suite('M11 FIM_DE_LINHA (ideia 282): CRLF vindo da branch sob .gitattributes eol=lf deixa repo limpo apos merge', (amb) => {
+  writeFileSync(path.join(amb.repo, '.gitattributes'), '*.json text eol=lf\n');
+  git(amb.repo, 'add', '.gitattributes');
+  git(amb.repo, 'commit', '-q', '-m', 'attrs');
+
+  writeFileSync(path.join(amb.pista, 'cfg.json'), '{\r\n  "ok": true\r\n}\r\n');
+  git(amb.pista, '-c', 'core.autocrlf=false', '-c', 'core.eol=crlf', 'add', 'cfg.json');
+  git(amb.pista, 'commit', '-q', '-m', 'json crlf');
+  amb.gate({});
+
+  const r = rodar(amb, ['--confirmo']);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(git(amb.repo, 'status', '--porcelain'), '');
+});

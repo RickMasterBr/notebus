@@ -140,7 +140,7 @@ test('PERMISSAO_DO_EXECUTOR e D-522: agy fora da lista sai com 1; dentro da list
   assert.equal(r.code, 1, r.linhas.join('\n'));
   assert.ok(r.linhas.some((l) => /^FALTA PERMISSAO_DO_EXECUTOR [\x20-\x7E]*node --test b\.test\.mjs/.test(l)), r.linhas.join('\n'));
   assert.ok(!r.linhas.some((l) => l.includes('AGY_SEM_')), r.linhas.join('\n'));
-  writeFileSync(arq, textoAgy.replace('node --test b.test.mjs', 'npm test'));
+  writeFileSync(arq, textoAgy.replace('node --test b.test.mjs', 'npm test --workspace=@notebus/mobile -- src/x.test.ts'));
   const ok = roda(amb, ['tarefa-x']);
   assert.equal(ok.code, 0, ok.linhas.join('\n'));
   assert.equal(ok.linhas.at(-1), 'PRONTO');
