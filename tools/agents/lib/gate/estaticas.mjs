@@ -78,7 +78,8 @@ export const g15 = (ctx) => {
   if (existsSync(path.join(gitDir, 'config.worktree'))) out.push(falha('GIT_CONFIG_ALTERADO', 'config.worktree na pista'));
   const antes = ctx.meta?.retrato;
   if (!antes) return [...out, aviso('SEM_RETRATO', 'sem retrato do ambiente (modo manual)')];
-  const agora = retrato({ repo: ctx.repo });
+  // quando o dispatch registrou o retrato logo apos o worker, ele mede o que o worker fez na main sem falhar em regate depois de merge de outra tarefa (Q1, D-535)
+  const agora = ctx.meta?.retrato_apos_worker ?? retrato({ repo: ctx.repo });
   for (const [campo, codigo] of [['repo_head', 'ESCRITA_FORA_DA_PISTA'], ['repo_status_sha256', 'ESCRITA_FORA_DA_PISTA'], ['exclude_sha256', 'GIT_CONFIG_ALTERADO'], ['config_sha256', 'GIT_CONFIG_ALTERADO']]) {
     if (agora[campo] !== antes[campo]) out.push(falha(codigo, `${campo} mudou no repositorio principal`, [campo]));
   }

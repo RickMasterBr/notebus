@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+const git = (repo, ...args) => execFileSync('git', ['--no-optional-locks', '-C', repo, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 const uma = (e) => String(e?.message ?? e).split(/\r?\n/).map((s) => s.trim()).find(Boolean) ?? 'erro';
 
 // Troca `de` por `novo` como palavra inteira, so nas linhas do bloco json, da nota de abertura e do §4.
@@ -41,14 +41,15 @@ export function atualizarBase({ repo, arquivo, para = 'main', despachado = false
     try { git(repo, 'merge-base', '--is-ancestor', de, para); } catch { return erro(`base ${de} nao e ancestral de ${para}`); }
     if (git(repo, 'rev-parse', de).trim() === git(repo, 'rev-parse', novo).trim()) return { acao: 'em_dia', de, para: novo, tocados: [] };
 
-    const meus = new Set([...(c.arquivos_permitidos ?? []), ...(c.arquivos_de_outro_worker ?? [])]);
+    const meus = [...new Set([...(c.arquivos_permitidos ?? []), ...(c.arquivos_de_outro_worker ?? [])])];
+    const casaMeus = (f) => meus.some((e) => (e.endsWith('/') ? f.startsWith(e) : f === e || f.startsWith(`${e}/`)));
     const mudados = git(repo, 'diff', '--name-only', de, novo).split(/\r?\n/).filter(Boolean);
-    const tocados = mudados.filter((f) => meus.has(f));
+    const tocados = mudados.filter(casaMeus);
     for (const f of mudados) {
       if (tocados.includes(f) || !/\.test\.[^/]+$/.test(f)) continue;
       let conteudo;
       try { conteudo = git(repo, 'show', `${novo}:${f}`); } catch { continue; } // apagado na destino
-      if ([...meus].some((m) => conteudo.includes(m))) tocados.push(f);
+      if (meus.some((m) => conteudo.includes(m))) tocados.push(f);
     }
     if (tocados.length) return { acao: 'mantida', de, para: novo, tocados };
 

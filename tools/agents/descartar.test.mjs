@@ -274,3 +274,21 @@ test('cor (infra-19): NOTEBUS_COR=1 pinta o codigo da falha e abre linha em bran
   assert.ok(limpo(com).startsWith('\n') && !sem.startsWith('\n'));
   e.limpar();
 });
+
+test('Q7 D-535 descartar protege pista com trava viva em _trava-gate e nao bloqueia por PID morto em _trava', () => {
+  const e = ambiente();
+  const dirGate = path.join(e.raiz, '_despacho', '_trava-gate');
+  mkdirSync(dirGate, { recursive: true });
+  writeFileSync(path.join(dirGate, 'a.lock'), JSON.stringify({ id: 'a', pid: process.pid, inicio: Date.now(), minutos: 60 }));
+  const rGate = rodar(e, ['--aplicar', 'a', '--sim']);
+  assert.equal(rGate.status, 1, saida(rGate));
+  assert.match(rGate.stdout, /^PISTA_EM_USO a /m);
+  assert.ok(existsSync(e.p('a')));
+
+  const morto = spawnSync(process.execPath, ['-e', '0']);
+  writeFileSync(path.join(e.raiz, '_despacho', '_trava', 'b.lock'), JSON.stringify({ id: 'b', pid: morto.pid, inicio: Date.now(), minutos: 60 }));
+  const rMorto = rodar(e, ['--aplicar', 'b', '--sim']);
+  assert.equal(rMorto.status, 0, saida(rMorto));
+  assert.ok(!existsSync(e.p('b')));
+  e.limpar();
+});

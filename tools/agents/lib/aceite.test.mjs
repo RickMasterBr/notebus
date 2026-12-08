@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { lerAceites, rodarNaBase, sha256De, sha256Texto } from './aceite.mjs';
@@ -119,4 +119,16 @@ test('N0 sha256Texto: CRLF e LF dao o mesmo valor; texto diferente, outro', () =
   assert.equal(sha256Texto('a\r\nb\r\n'), sha256Texto('a\nb\n'));
   assert.equal(sha256Texto(Buffer.from('a\r\nb\r\n')), sha256Texto('a\nb\n'));
   assert.notEqual(sha256Texto('a\nb\n'), sha256Texto('a\nc\n'));
+});
+
+test('D-535 rodarNaBase: nao escreve em .git/worktrees, nao cria .lock e preserva node_modules alvo ao remover junction', () => {
+  const amb = ambiente();
+  mkdirSync(path.join(amb.repo, 'node_modules'), { recursive: true });
+  writeFileSync(path.join(amb.repo, 'node_modules', 'marcador.txt'), 'intacto');
+  const r = roda(amb, aceiteDe(amb, VERMELHO));
+  assert.equal(r.estado, 'vermelho', r.resumo);
+  assert.equal(existsSync(path.join(amb.repo, '.git', 'worktrees')), false);
+  assert.deepEqual(readdirSync(path.join(amb.repo, '.git')).filter((n) => n.endsWith('.lock')), []);
+  assert.equal(readFileSync(path.join(amb.repo, 'node_modules', 'marcador.txt'), 'utf8'), 'intacto');
+  rmSync(amb.tmp, { recursive: true, force: true });
 });

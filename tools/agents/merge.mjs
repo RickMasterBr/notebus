@@ -65,9 +65,9 @@ const estadoArvore = (repo) => {
 };
 
 const preCondicoes = ({ o, arquivo, repo, raiz, plano }) => {
-  // A32: com despacho ativo a main nao muda (so le as travas; nao apaga nenhuma)
-  const ativas = lerAtivasSemApagar(raiz).map((t) => t.id);
-  if (ativas.length) throw new Falha('DESPACHO_ATIVO', `despacho ativo: ${ativas.join(', ')}; espere o rodar terminar antes de mesclar (A32)`, 2);
+  // A32 / Q2 (D-535): com despacho ou gate ativo a main nao muda (so le as travas; nao apaga nenhuma)
+  const ativas = [...new Set([...lerAtivasSemApagar(raiz, '_trava'), ...lerAtivasSemApagar(raiz, '_trava-gate')].map((t) => t.id))];
+  if (ativas.length) throw new Falha('DESPACHO_ATIVO', `despacho ou gate ativo: ${ativas.join(', ')}; espere o rodar/gate terminar antes de mesclar (A32)`, 2);
   const gatePath = o.gate ? path.resolve(o.gate) : path.join(plano.despachoDir, 'gate.json');
   let gate;
   try {
@@ -127,10 +127,20 @@ const unir = ({ repo, plano, mensagem, arvoreAntes }) => {
 const limpar = ({ repo, plano, destino }) => {
   const pista = plano.pista.caminho;
   const aMao = `o merge ja ocorreu em ${destino}: falta limpar a pista e a branch a mao`;
-  for (const { para } of plano.junctions) removerJuncao(para);
   if (existsSync(pista)) {
-    const sujos = git(pista, 'status', '--porcelain', '--untracked-files=all').split('\n').filter((l) => l && !(l.startsWith('?? ') && ehControle(l.slice(3))));
-    if (sujos.length) throw new Falha('PISTA_SUJA', `${sujos.join(', ')}; ${aMao}`, 1);
+    const lerSujos = () => {
+      const r = rodarGit(pista, ['--no-optional-locks', 'status', '--porcelain', '--untracked-files=all']);
+      if (r.status !== 0) throw new Error(`git status falhou: ${(r.stderr || r.error?.message || '').trim()}`);
+      return r.stdout.replace(/[\r\n]+$/, '').split(/\r?\n/).filter((l) => l.length >= 4 && !(l.startsWith('?? ') && ehControle(l.slice(3))));
+    };
+    let sujos = lerSujos();
+    // Q4 (D-535): pista suja apenas por diferenca de fim de linha (CRLF/LF) e normalizada antes de remover a worktree
+    if (sujos.length && sujos.every((l) => l[0] === ' ' && l[1] === 'M') && rodarGit(pista, ['--no-optional-locks', 'diff', '--ignore-cr-at-eol', '--quiet']).status === 0) {
+      git(pista, 'checkout', '--', '.');
+      sujos = lerSujos();
+    }
+    if (sujos.length) throw new Falha('PISTA_SUJA', `${sujos.map((l) => l.trim()).join(', ')}; ${aMao}`, 1);
+    for (const { para } of plano.junctions) removerJuncao(para);
     const agente = path.join(pista, '.agent');
     // .agent e da pista e nao e link: o git recusaria remover a worktree por causa dele
     if (existsSync(agente) && lstatSync(agente).isDirectory()) rmSync(agente, { recursive: true, force: true });
@@ -138,6 +148,8 @@ const limpar = ({ repo, plano, destino }) => {
     for (const f of controleDoDispatch) rmSync(path.join(pista, f), { force: true });
     const r = rodarGit(repo, ['worktree', 'remove', pista]);
     if (r.status !== 0) throw new Falha('PISTA_SUJA', `${r.stderr.trim()}; ${aMao}`, 1);
+  } else {
+    for (const { para } of plano.junctions) removerJuncao(para);
   }
   const r = rodarGit(repo, ['branch', '-d', plano.branch]);
   if (r.status !== 0) throw new Falha('RAMO_NAO_APAGADO', `${r.stderr.trim()}; ${aMao}`, 1);

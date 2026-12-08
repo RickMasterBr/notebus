@@ -492,3 +492,26 @@ test('N14 a origem muda depois do despacho: so aviso ACEITE_ORIGEM_MUDOU', () =>
   assert.ok(r.tem('G17', 'ACEITE_ORIGEM_MUDOU', 'aviso'));
   t.limpar();
 });
+
+test('Q1 D-535 G15 com retrato_apos_worker: merge posterior na main nao reprova regate, mas escrita do worker reprova', () => {
+  // Caso 1: worker nao tocou na main (retrato_apos_worker === retrato); outro merge avanca a main depois -> G15 passa
+  const t1 = novo({}, 'despacho');
+  const metaPath1 = path.join(t1.saida, 'meta.json');
+  const meta1 = lerJson(metaPath1);
+  meta1.retrato_apos_worker = { ...meta1.retrato };
+  writeFileSync(metaPath1, JSON.stringify(meta1, null, 2));
+  t1.escrever('outro-merge.txt', 'ok\n', t1.repo);
+  t1.gm('add', 'outro-merge.txt');
+  t1.gm('commit', '-q', '-m', 'merge: outra-tarefa');
+  assert.deepEqual(t1.rodar(['--so-estatico']).falhas('G15'), []);
+  t1.limpar();
+
+  // Caso 2: worker tocou na main durante execucao (retrato_apos_worker !== retrato) -> G15 continua reprovando
+  const t2 = novo({}, 'despacho');
+  const metaPath2 = path.join(t2.saida, 'meta.json');
+  const meta2 = lerJson(metaPath2);
+  meta2.retrato_apos_worker = { ...meta2.retrato, repo_status_sha256: '0'.repeat(64) };
+  writeFileSync(metaPath2, JSON.stringify(meta2, null, 2));
+  assert.ok(t2.rodar(['--so-estatico']).falhas('G15').includes('ESCRITA_FORA_DA_PISTA'));
+  t2.limpar();
+});

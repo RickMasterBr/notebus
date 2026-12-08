@@ -47,7 +47,7 @@ const listarAtivas = (dir, agora, apagar = true) => {
     if (t) {
       // vencida ou de dono morto: o dono saiu sem liberar
       if (agora - t.inicio > 2 * 60000 * t.minutos || donoMorto(t.pid)) remove(arquivo);
-      else ativas.push({ id: t.id, inicio: t.inicio });
+      else ativas.push({ id: t.id, inicio: t.inicio, ...(Array.isArray(t.arquivos) && { arquivos: t.arquivos.filter((x) => typeof x === 'string') }) });
       continue;
     }
     let vazia = false;
@@ -88,10 +88,17 @@ export const adquirirComEspera = async ({ esperarS = 0, intervaloS = 5, relogio 
   }
 };
 
-const ordem =(a, b) => a.inicio - b.inicio || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const normCaminho = (p) => String(p ?? '').replace(/\\/g, '/').toLowerCase().replace(/\/+$/, '');
+export const arquivosSobrepoem = (a, b) => {
+  const x = normCaminho(a);
+  const y = normCaminho(b);
+  return Boolean(x && y) && (x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`));
+};
+
+export const ordemTrava = (a, b) => a.inicio - b.inicio || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 // antesDeCriar e antesDeLinkar: ganchos so de teste (antes da criacao; entre o temporario completo e o nome final)
-export const adquirir = ({ raiz, id, minutos, max, agora = Date.now(), pasta = '_trava', antesDeCriar, antesDeLinkar }) => {
+export const adquirir = ({ raiz, id, minutos, max, agora = Date.now(), pasta = '_trava', arquivos, antesDeCriar, antesDeLinkar }) => {
   if (!pasta || /[\\/]|\.\./.test(pasta)) throw Object.assign(new TypeError(`PASTA_INVALIDA: ${pasta}`), { code: 'PASTA_INVALIDA' });
   const dir = path.join(raiz, '_despacho', pasta);
   mkdirSync(dir, { recursive: true });
@@ -101,9 +108,11 @@ export const adquirir = ({ raiz, id, minutos, max, agora = Date.now(), pasta = '
   const arquivo = path.join(dir, `${id}.lock`);
   const temp = path.join(dir, `${id}.${process.pid}.tmp`);
   antesDeCriar?.(arquivo);
+  const payload = { id, pid: process.pid, inicio: agora, minutos };
+  if (Array.isArray(arquivos)) payload.arquivos = arquivos.filter((x) => typeof x === 'string');
   try {
     // grava inteiro no temporario e liga ao nome final: linkSync falha com EEXIST se o nome ja existe
-    writeFileSync(temp, JSON.stringify({ id, pid: process.pid, inicio: agora, minutos }));
+    writeFileSync(temp, JSON.stringify(payload));
     antesDeLinkar?.(temp);
     linkSync(temp, arquivo);
   } catch (e) {
@@ -113,7 +122,7 @@ export const adquirir = ({ raiz, id, minutos, max, agora = Date.now(), pasta = '
     rmSync(temp, { force: true });
   }
   // dois com ids diferentes podem passar juntos: reconta e fica so com as max mais antigas
-  const todas = listarAtivas(dir, agora).sort(ordem);
+  const todas = listarAtivas(dir, agora).sort(ordemTrava);
   if (!todas.slice(0, max).some((t) => t.id === id)) {
     rmSync(arquivo, { force: true });
     return { ok: false, codigo: 'TRAVA_CHEIA', ativos: todas.map((t) => t.id).filter((i) => i !== id) };

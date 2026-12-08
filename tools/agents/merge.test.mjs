@@ -416,3 +416,38 @@ suite('M11 FIM_DE_LINHA (ideia 282): CRLF vindo da branch sob .gitattributes eol
   assert.equal(r.code, 0, r.out);
   assert.equal(git(amb.repo, 'status', '--porcelain'), '');
 });
+
+suite('Q2 D-535 DESPACHO_ATIVO tambem recusa com trava viva em _trava-gate (regate ativo); morta/vencida nao recusa', (amb) => {
+  const dirGate = path.join(amb.raiz, '_despacho', '_trava-gate');
+  mkdirSync(dirGate, { recursive: true });
+  writeFileSync(path.join(dirGate, 'regate-x.lock'), JSON.stringify({ id: 'regate-x', pid: process.pid, inicio: Date.now(), minutos: 60 }));
+  recusa(amb, 'DESPACHO_ATIVO');
+  const dry = rodar(amb, []);
+  assert.equal(dry.code, 2, dry.out);
+  assert.match(dry.out, /FALHA DESPACHO_ATIVO\b.*regate-x/);
+
+  const morto = spawnSync(process.execPath, ['-e', '0']);
+  writeFileSync(path.join(dirGate, 'regate-x.lock'), JSON.stringify({ id: 'regate-x', pid: morto.pid, inicio: Date.now(), minutos: 60 }));
+  const r = rodar(amb, ['--confirmo']);
+  assert.equal(r.code, 0, r.out);
+});
+
+suite('Q4 D-535 pista suja apenas por CRLF normaliza e limpa no --confirmo; sujeira real falha PISTA_SUJA preservando junction', (amb) => {
+  git(amb.repo, 'config', 'core.autocrlf', 'false');
+  git(amb.repo, 'checkout', '--', '.');
+  git(amb.pista, 'checkout', '--', '.');
+  writeFileSync(path.join(amb.pista, 'feito.txt'), 'feito\r\n');
+  assert.match(git(amb.pista, 'status', '--porcelain'), /M feito\.txt/);
+  const r = rodar(amb, ['--confirmo']);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(existsSync(amb.pista), false);
+  assert.equal(tenta(amb.repo, 'rev-parse', '--verify', '--quiet', `refs/heads/tarefa/${ID}`), null);
+});
+
+suite('Q4 D-535 sujeira real na pista falha PISTA_SUJA sem remover a junction node_modules antes', (amb) => {
+  writeFileSync(path.join(amb.pista, 'lixo.txt'), 'sujeira\n');
+  const r = rodar(amb, ['--confirmo']);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /FALHA PISTA_SUJA/);
+  assert.equal(existsSync(path.join(amb.pista, 'node_modules')), true);
+});

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { extrairCabecalho, lerContrato, ContratoErro } from './contrato.mjs';
 import { lerAceites, rodarNaBase } from './aceite.mjs';
 import { lerCommitVigente, caminhoGate } from './rodar.mjs';
-import { lerAtivasSemApagar, MAX_DESPACHOS } from './trava.mjs';
+import { lerAtivasSemApagar, arquivosSobrepoem, MAX_DESPACHOS } from './trava.mjs';
 import { lerJson } from './json.mjs';
 import { resolverExecutavel, comandoParaSpawn } from './executavel.mjs';
 
@@ -202,21 +202,29 @@ const acharGitLocks = (repo) => {
       if (s.endsWith('.lock')) locks.push(`refs/${s}`);
     }
   }
+  const wtDir = path.join(gitDir, 'worktrees');
+  if (existsSync(wtDir)) {
+    for (const w of readdirSync(wtDir, { recursive: true })) {
+      const s = barra(String(w));
+      if (s.endsWith('.lock') || s === 'locked' || s.endsWith('/locked')) locks.push(`worktrees/${s}`);
+    }
+  }
   return locks.sort();
 };
 
 const estadoArvore = (repo) => {
   let raw = '';
   try {
-    raw = gitLer(repo, ['status', '--porcelain', '-uno']);
+    // Q5 (D-535): inclui nao rastreados (alinhado com merge.mjs e abrir.mjs)
+    raw = gitLer(repo, ['status', '--porcelain', '--untracked-files=all']);
   } catch {
     return { tipo: 'limpa', arquivos: [] };
   }
   const linhas = raw.split(/\r?\n/).filter((l) => l.length >= 4);
   if (!linhas.length) return { tipo: 'limpa', arquivos: [] };
   const arquivos = [...new Set(linhas.map((l) => barra(l.slice(3).trim())))];
-  const temIndexOuDel = linhas.some((l) => l[0] !== ' ' || l[1] === 'D');
-  if (!temIndexOuDel) {
+  const temIndexOuDelOuUntracked = linhas.some((l) => l[0] !== ' ' || l[1] !== 'M');
+  if (!temIndexOuDelOuUntracked) {
     try {
       gitLer(repo, ['diff', '--ignore-cr-at-eol', '--quiet']);
       return { tipo: 'eol', arquivos };
@@ -227,14 +235,9 @@ const estadoArvore = (repo) => {
   return { tipo: 'conteudo', arquivos };
 };
 
-const normCaminho = (p) => barra(p).toLowerCase().replace(/\/+$/, '');
-const sobrepoe = (a, b) => {
-  const x = normCaminho(a);
-  const y = normCaminho(b);
-  return Boolean(x && y) && (x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`));
-};
-
-const arquivosDeAtivo = (raiz, dirContratos, outroId) => {
+const arquivosDeAtivo = (raiz, dirContratos, trava) => {
+  if (Array.isArray(trava?.arquivos) && trava.arquivos.length) return trava.arquivos;
+  const outroId = trava?.id;
   try {
     const aut = lerJson(path.join(raiz, '_despacho', outroId, 'autorizacao.json'));
     if (Array.isArray(aut?.arquivos_permitidos)) return aut.arquivos_permitidos.filter((x) => typeof x === 'string');
@@ -378,9 +381,9 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
   const emUso = [];
   for (const t of ativas) {
     if (!t?.id || t.id === id) continue;
-    const outros = arquivosDeAtivo(raiz, dirContratos, t.id);
+    const outros = arquivosDeAtivo(raiz, dirContratos, t);
     for (const meu of meusArquivos) {
-      if (outros.some((o) => sobrepoe(meu, o))) emUso.push(`${barra(meu)} (${t.id})`);
+      if (outros.some((o) => arquivosSobrepoem(meu, o))) emUso.push(`${barra(meu)} (${t.id})`);
     }
   }
   const emUsoUnicos = [...new Set(emUso)];

@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { planejar } from './despacho.mjs';
+import { removerJuncao } from './juncao.mjs';
 
 const barra = (p) => p.replace(/\\/g, '/');
 const texto = (v) => typeof v === 'string' && v.length > 0;
@@ -24,21 +25,27 @@ export const sha256De = (caminho) => createHash('sha256').update(readFileSync(ca
 // sha256 do texto com fim de linha normalizado: o git (autocrlf) pode trocar CRLF por LF ao comitar
 export const sha256Texto = (dados) => createHash('sha256').update(Buffer.from(dados).toString('utf8').replace(/\r\n/g, '\n')).digest('hex');
 
-const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const git = (repo, ...args) => execFileSync('git', ['--no-optional-locks', '-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-// roda o comando do aceite numa copia limpa da base (worktree solta em tmp), com o arquivo de aceite copiado para o destino.
-// Devolve { estado: 'vermelho' | 'verde' | 'nao_rodou', resumo }. Nunca muda a main nem o repo alem do registro temporario de worktree.
+// roda o comando do aceite numa copia limpa da base extraida via git archive (100% leitura no repo: nunca escreve em .git/worktrees nem cria .lock, E-151/D-535).
+// Devolve { estado: 'vermelho' | 'verde' | 'nao_rodou', resumo }.
 export const rodarNaBase = ({ contrato, aceite, repo, raiz, timeoutMs = 180000 }) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'aceite-'));
   const arvore = path.join(dir, 'base');
-  let criada = false;
+  const arquivoTar = path.join(dir, 'base.tar');
+  const juncoesCriadas = [];
   try {
-    git(repo, 'worktree', 'add', '--detach', arvore, contrato.base.commit);
-    criada = true;
+    mkdirSync(arvore, { recursive: true });
+    git(repo, 'archive', '--format=tar', `--output=${arquivoTar}`, contrato.base.commit);
+    execFileSync('tar', ['-xf', arquivoTar, '-C', arvore], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    rmSync(arquivoTar, { force: true });
     const plano = planejar(contrato, { raiz, repo });
     for (const { de, para } of plano.junctions) {
       const alvo = path.join(arvore, path.relative(plano.pista.caminho, para));
-      if (existsSync(de) && existsSync(path.dirname(alvo)) && !existsSync(alvo)) symlinkSync(de, alvo, 'junction');
+      if (existsSync(de) && existsSync(path.dirname(alvo)) && !existsSync(alvo)) {
+        symlinkSync(de, alvo, 'junction');
+        juncoesCriadas.push(alvo);
+      }
     }
     const destino = path.join(arvore, aceite.destino);
     mkdirSync(path.dirname(destino), { recursive: true });
@@ -58,13 +65,13 @@ export const rodarNaBase = ({ contrato, aceite, repo, raiz, timeoutMs = 180000 }
   } catch (e) {
     return { estado: 'nao_rodou', resumo: String(e.stderr || e.message).split('\n')[0].replace(/[^\x20-\x7E]+/g, ' ').trim().slice(0, 160) };
   } finally {
-    if (criada) {
-      try { git(repo, 'worktree', 'remove', '--force', arvore); } catch { /* cai no rm */ }
+    // remove as junctions antes do rmSync para nunca seguir link de node_modules
+    for (const j of juncoesCriadas) {
+      try { removerJuncao(j); } catch { /* segue para retentativa */ }
     }
     // retentativas: apos o tempo esgotado o processo neto pode segurar a pasta por instantes (Windows)
     for (let i = 0; i < 30 && existsSync(dir); i++) {
       try { rmSync(dir, { recursive: true, force: true }); } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200); }
     }
-    try { git(repo, 'worktree', 'prune'); } catch { /* sem repo */ }
   }
 };

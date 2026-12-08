@@ -6,6 +6,7 @@ import { classificar, controleDoDispatch, formatarLista, nomeLivre, ordemDeRemoc
 import { removerJuncao } from './lib/juncao.mjs';
 import { pergunta } from './lib/pergunta.mjs';
 import { modo, pintar, colorirSaida } from './lib/cor.mjs';
+import { lerAtivasSemApagar } from './lib/trava.mjs';
 
 class Falha extends Error {
   constructor(codigo, texto, saida) {
@@ -95,21 +96,8 @@ const tamanho = (p) => {
   return readdirSync(p).reduce((s, n) => s + tamanho(path.join(p, n)), 0);
 };
 
-// ids com trava viva (mesma regra de vencimento do lib/trava.mjs, so leitura)
-const idsEmUso = (raiz) => {
-  const dir = path.join(raiz, '_despacho', '_trava');
-  if (!existsSync(dir)) return [];
-  const ids = [];
-  for (const n of readdirSync(dir).filter((x) => x.endsWith('.lock'))) {
-    try {
-      const t = JSON.parse(readFileSync(path.join(dir, n), 'utf8'));
-      if (Date.now() - t.inicio <= 2 * 60000 * t.minutos) ids.push(t.id);
-    } catch {
-      // ilegivel: dono morto, nao conta
-    }
-  }
-  return ids;
-};
+// ids com trava viva em _trava ou _trava-gate (respeita vencimento e dono morto; so leitura, Q7/D-535)
+const idsEmUso = (raiz) => [...new Set([...lerAtivasSemApagar(raiz, '_trava'), ...lerAtivasSemApagar(raiz, '_trava-gate')].map((t) => t.id))];
 
 const lerPistas = (repo, raiz, destino) => {
   const dir = path.join(raiz, 'pistas');

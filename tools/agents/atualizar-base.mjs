@@ -19,7 +19,7 @@ const saida = modo({ isTTY: process.stdout.isTTY, env: process.env });
 // ids ja mesclados no destino: assunto `merge: <id>`
 const mesclados = new Set();
 try {
-  const log = execFileSync('git', ['-C', repo, 'log', '--merges', '--format=%s', para], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+  const log = execFileSync('git', ['--no-optional-locks', '-C', repo, 'log', '--merges', '--format=%s', para], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
   for (const s of log.split(/\r?\n/)) { const m = /^merge: (\S+)/.exec(s); if (m) mesclados.add(m[1]); }
 } catch { /* sem log: nada e tido como mesclado */ }
 

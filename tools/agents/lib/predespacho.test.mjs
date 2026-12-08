@@ -610,3 +610,28 @@ test('ITENS_DO_CONTRATO: fragmento itens igual passa; divergente ou malformado f
   assert.deepEqual(nivel(rodar(amb), 'ITENS_DO_CONTRATO'), ['OK']);
   limpa(amb);
 });
+
+test('Q5 D-535 ARVORE_SUJA reprova arquivo nao rastreado na main e GIT_LOCK detecta worktrees locked/HEAD.lock', () => {
+  const amb = ambiente();
+  escreve(amb);
+  assert.deepEqual(nivel(rodar(amb), 'ARVORE_SUJA'), ['OK']);
+  writeFileSync(path.join(amb.repo, 'solto.txt'), 'untracked\n');
+  const comSolto = rodar(amb);
+  assert.deepEqual(nivel(comSolto, 'ARVORE_SUJA'), ['FALTA']);
+  assert.match(comSolto.find((l) => l.codigo === 'ARVORE_SUJA').texto, /solto\.txt/);
+  rmSync(path.join(amb.repo, 'solto.txt'));
+  assert.deepEqual(nivel(rodar(amb), 'ARVORE_SUJA'), ['OK']);
+
+  const wt = path.join(amb.repo, '.git', 'worktrees', 'base1');
+  mkdirSync(wt, { recursive: true });
+  writeFileSync(path.join(wt, 'HEAD.lock'), '');
+  writeFileSync(path.join(wt, 'locked'), 'initializing\n');
+  const comWt = rodar(amb);
+  const item = comWt.find((l) => l.codigo === 'GIT_LOCK');
+  assert.equal(item.nivel, 'FALTA');
+  assert.match(item.texto, /worktrees\/base1\/HEAD\.lock/);
+  assert.match(item.texto, /worktrees\/base1\/locked/);
+  rmSync(wt, { recursive: true, force: true });
+  assert.deepEqual(nivel(rodar(amb), 'GIT_LOCK'), ['OK']);
+  limpa(amb);
+});

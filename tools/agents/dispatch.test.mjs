@@ -982,3 +982,28 @@ test('SEM_RELATORIO: expoe lido.erro.mensagem em uma linha (ate 200) para erro d
     'sem relatorio (saida 1; RELATORIO_NO_ARQUIVO; ENOENT)',
   );
 });
+
+test('Q3 D-535 dispatch recusa ARQUIVO_EM_USO logo apos adquirir trava, sem criar pista nem chamar harness, e libera sua trava', () => {
+  const amb = ambiente();
+  const contrato = contratoMd(amb, { id: 'tarefa-dup', pista: 'pista-dup' });
+  const ativa = adquirir({ raiz: amb.raiz, id: 'outra-ativa', minutos: 5, max: 4, arquivos: ['feito.txt'] });
+  assert.ok(ativa.ok);
+  const r = spawnSync(process.execPath, [DISPATCH, contrato, '--repo', amb.repo, '--raiz', amb.raiz, '--schemas', SCHEMAS, '--harness-falso', falso('harness-agy.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /^FALHA ARQUIVO_EM_USO .*outra-ativa/m);
+  assert.equal(existsSync(path.join(amb.raiz, 'pistas', 'pista-dup')), false);
+  assert.equal(existsSync(path.join(amb.raiz, '_despacho', '_trava', 'tarefa-dup.lock')), false);
+  ativa.liberar();
+  rmSync(amb.tmp, { recursive: true, force: true });
+});
+
+test('Q1 D-535 dispatch grava meta.retrato_apos_worker igual a meta.retrato quando o worker nao toca na main', () => {
+  const amb = ambiente();
+  const contrato = contratoMd(amb, { id: 'tarefa-ret', pista: 'pista-ret' });
+  const r = spawnSync(process.execPath, [DISPATCH, contrato, '--repo', amb.repo, '--raiz', amb.raiz, '--schemas', SCHEMAS, '--harness-falso', falso('harness-agy.mjs')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const meta = JSON.parse(readFileSync(path.join(amb.raiz, '_despacho', 'tarefa-ret', 'meta.json'), 'utf8'));
+  assert.ok(meta.retrato && meta.retrato_apos_worker);
+  assert.deepEqual(meta.retrato_apos_worker, meta.retrato);
+  rmSync(amb.tmp, { recursive: true, force: true });
+});

@@ -50,7 +50,7 @@ export const resumoAntes = (cab, { gateCommit }) => {
 };
 
 // limites de concorrencia que o dispatch/gate anunciam com uma linha "FALHA <motivo> ..."
-const MOTIVOS = ['TRAVA_CHEIA', 'GATE_OCUPADO'];
+const MOTIVOS = ['TRAVA_CHEIA', 'GATE_OCUPADO', 'ARQUIVO_EM_USO'];
 
 const achaFalha = (texto, motivos) => {
   if (typeof texto !== 'string') return null;
@@ -70,6 +70,7 @@ export const veredito = (codigo, temGate, motivo) => {
   if (codigo === 2) {
     if (motivo === 'GATE_OCUPADO') return 'GATE OCUPADO';
     if (motivo === 'TRAVA_CHEIA') return 'DESPACHOS EM ANDAMENTO';
+    if (motivo === 'ARQUIVO_EM_USO') return 'ARQUIVO EM USO';
     return 'USO ERRADO';
   }
   return codigo === 1 && temGate ? 'REPROVADO' : 'FALHOU';
@@ -82,6 +83,7 @@ const proximoPasso = (motivo, id) => {
   const alvo = tem(id) ? ` ${id}` : '';
   if (motivo === 'GATE_OCUPADO') return `Proximo passo: espere o outro gate terminar e rode .\\_gate-bin\\regate.ps1${alvo}`;
   if (motivo === 'TRAVA_CHEIA') return `Proximo passo: ha ${MAX_DESPACHOS} despachos em andamento; espere um terminar e rode de novo .\\notebus\\tools\\agents\\rodar.ps1${alvo}`;
+  if (motivo === 'ARQUIVO_EM_USO') return `Proximo passo: outro despacho ativo usa o mesmo arquivo; espere terminar e rode de novo .\\notebus\\tools\\agents\\rodar.ps1${alvo}`;
   return 'Proximo passo: avise a coordenacao que terminou';
 };
 

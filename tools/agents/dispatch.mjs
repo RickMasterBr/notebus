@@ -12,7 +12,7 @@ import { TOKENS_STATS } from './lib/harness/opencode.mjs';
 import { devNull } from 'node:os';
 import { planejar, montarPrompt, montarHooksClaude, montarHooksAgy, montarPermissoesOpencode, montarComandoGate, gateDentroDe } from './lib/despacho.mjs';
 import { CONTROLE } from './hooks/protected-paths.mjs';
-import { adquirir, registrarSaida, MAX_DESPACHOS } from './lib/trava.mjs';
+import { adquirir, lerAtivasSemApagar, arquivosSobrepoem, ordemTrava, registrarSaida, MAX_DESPACHOS } from './lib/trava.mjs';
 import { retrato } from './lib/retrato.mjs';
 import { resolverExecutavel, comandoParaSpawn, ErroExecutavel } from './lib/executavel.mjs';
 
@@ -244,6 +244,12 @@ const rodar = async ({ plano, harness, comando, exec, resolvido, timeout, schema
   await stats('opencode-stats-antes.txt');
   const r = await executar(exec, { cwd: pista, saida: a.saida, stderr: a.stderr, timeout });
   await stats('opencode-stats-depois.txt');
+  // retrato logo apos o worker: prova o que o worker fez na main, mesmo que um merge posterior mude a main antes de um regate (Q1, D-535)
+  try {
+    if (!process.env.DISPATCH_RETRATO_FALHA) meta.retrato_apos_worker = retrato({ repo });
+  } catch {
+    // sem retrato pos-worker, o G15 cai na comparacao ao vivo
+  }
   if (r.erro) {
     const nao = r.erro.code === 'ENOENT';
     throw falha(nao ? 'EXECUTAVEL_NAO_ENCONTRADO' : 'EXECUCAO', nao ? `${comando.exe} nao esta no PATH` : r.erro.message, nao ? 2 : 1);
@@ -354,10 +360,34 @@ const principal = async (argv) => {
     const rel = path.relative(plano.pista.caminho, hook.arquivoPista).replace(/\\/g, '/');
     if (naBase(repo, plano.base, rel)) throw new Falha('HOOK_JA_EXISTE', `a base ${plano.base} ja tem ${rel}: o dispatch nao o sobrescreve`, 2);
   }
-  const trava = adquirir({ raiz, id: plano.id, minutos: contrato.limites.minutos, max: o.max ?? MAX_DESPACHOS });
+  const meusArquivos = (Array.isArray(contrato.arquivos_permitidos) ? contrato.arquivos_permitidos : []).filter((x) => typeof x === 'string');
+  const trava = adquirir({ raiz, id: plano.id, minutos: contrato.limites.minutos, max: o.max ?? MAX_DESPACHOS, arquivos: meusArquivos });
   if (!trava.ok) throw new Falha(trava.codigo, `ativos: ${trava.ativos.join(', ') || '-'}`, 2);
   const soltarSaida = registrarSaida(process, trava.liberar, (codigo) => process.exit(codigo));
   try {
+    // A8 no dispatch (Q3, D-535): bloqueia corrida quando duas janelas abrem antes do ENTER
+    const todas = lerAtivasSemApagar(raiz, '_trava').sort(ordemTrava);
+    const minhaPos = todas.findIndex((t) => t.id === plano.id);
+    const conflitos = [];
+    for (let i = 0; i < todas.length; i++) {
+      const t = todas[i];
+      if (t.id === plano.id) continue;
+      // em corrida simultanea, so quem chegou depois recua (ordemTrava)
+      if (minhaPos >= 0 && i > minhaPos) continue;
+      let outros = Array.isArray(t.arquivos) ? t.arquivos : null;
+      if (!outros) {
+        try {
+          const aut = lerJson(path.join(raiz, '_despacho', t.id, 'autorizacao.json'));
+          if (Array.isArray(aut?.arquivos_permitidos)) outros = aut.arquivos_permitidos.filter((x) => typeof x === 'string');
+        } catch {
+          outros = [];
+        }
+      }
+      for (const meu of meusArquivos) {
+        if ((outros ?? []).some((x) => arquivosSobrepoem(meu, x))) conflitos.push(`${meu.replace(/\\/g, '/')} (${t.id})`);
+      }
+    }
+    if (conflitos.length) throw new Falha('ARQUIVO_EM_USO', `arquivo em uso por despacho ativo: ${[...new Set(conflitos)].slice(0, 5).join(', ')}`, 2);
     if (existsSync(plano.pista.caminho)) throw new Falha('PISTA_EXISTE', plano.pista.caminho, 2);
     criarPista(plano, repo);
     mkdirSync(path.join(plano.pista.caminho, '.agent'), { recursive: true });

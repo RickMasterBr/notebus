@@ -129,3 +129,11 @@ test('L12 motivoDe so aceita a linha FALHA no inicio e o gate so explica GATE_OC
     assert.equal(motivoDe(err, gate), null, String(err));
   }
 });
+
+test('D-535 ARQUIVO_EM_USO e reconhecido em motivoDe e resumoFinal', () => {
+  assert.equal(motivoDe('FALHA ARQUIVO_EM_USO arquivo em uso: src/a.ts (t1)\n', null), 'ARQUIVO_EM_USO');
+  const res = resumoFinal(null, null, 2, { motivo: 'ARQUIVO_EM_USO', id: 'tarefa-x' });
+  assert.ok(res.includes('Veredito: ARQUIVO EM USO'), res);
+  assert.ok(res.includes('outro despacho ativo usa o mesmo arquivo'), res);
+  assert.ok(res.includes('rodar.ps1 tarefa-x'), res);
+});

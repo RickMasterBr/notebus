@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { spawnSync } from 'node:child_process';
-import { adquirir, adquirirComEspera, lerAtivasSemApagar, registrarSaida } from './trava.mjs';
+import { adquirir, adquirirComEspera, arquivosSobrepoem, lerAtivasSemApagar, registrarSaida } from './trava.mjs';
 
 const nova = () => path.join(mkdtempSync(path.join(tmpdir(), 'trava-')), 'ainda-nao-existe');
 const lista = (raiz) => readdirSync(path.join(raiz, '_despacho', '_trava'));
@@ -213,5 +213,20 @@ test('lerAtivasSemApagar: nao apaga a vencida que listarAtivas (via adquirir) ap
   assert.deepEqual(lerAtivasSemApagar(path.join(raiz, 'nada'), '_trava', 0), []);
   assert.ok(adquirir({ raiz, id: 'nova', minutos: 1, max: 2, agora: depois }).ok);
   assert.deepEqual(lista(raiz), ['nova.lock']);
+  rmSync(path.dirname(raiz), { recursive: true });
+});
+
+test('D-535 adquirir grava arquivos no .lock e arquivosSobrepoem detecta arquivo/pasta em comum', () => {
+  const raiz = nova();
+  const a = adquirir({ raiz, id: 't1', minutos: 5, max: 2, arquivos: ['apps/mobile/src/A.tsx', 'packages/domain/'] });
+  assert.ok(a.ok);
+  const ativas = lerAtivasSemApagar(raiz);
+  assert.equal(ativas.length, 1);
+  assert.deepEqual(ativas[0].arquivos, ['apps/mobile/src/A.tsx', 'packages/domain/']);
+  assert.equal(arquivosSobrepoem('apps/mobile/src/a.tsx', 'apps/mobile/src/A.tsx'), true);
+  assert.equal(arquivosSobrepoem('packages/domain/', 'packages/domain/src/x.ts'), true);
+  assert.equal(arquivosSobrepoem('packages/domain/src/x.ts', 'packages/domain/'), true);
+  assert.equal(arquivosSobrepoem('apps/a.ts', 'apps/ab.ts'), false);
+  a.liberar();
   rmSync(path.dirname(raiz), { recursive: true });
 });
