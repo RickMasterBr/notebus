@@ -81,6 +81,8 @@ export interface StackedDetents {
    * destravada (`useScrollable`: `UNLOCKED`) e só o handle muda o detent. Omitido = padrão da biblioteca (liga).
    */
   enableContentPanningGesture?: boolean;
+  /** Sem fundo: o mapa não escurece e continua a receber toques; só o arrasto ou o handle fecham a folha (D-504). */
+  mapFree?: boolean;
 }
 
 export function StackedSheet({
@@ -265,7 +267,7 @@ export function StackedSheet({
     <Animated.View
       style={StyleSheet.absoluteFill}
       pointerEvents="box-none"
-      accessibilityViewIsModal
+      accessibilityViewIsModal={!detents?.mapFree}
       entering={reduceMotion ? FadeIn.duration(FADE_MS) : undefined}
       exiting={reduceMotion ? FadeOut.duration(FADE_MS) : undefined}
     >
@@ -289,7 +291,7 @@ export function StackedSheet({
         enableContentPanningGesture={detents?.enableContentPanningGesture}
         topInset={insets.top}
         onClose={pop}
-        backdropComponent={renderBackdrop}
+        backdropComponent={detents?.mapFree ? undefined : renderBackdrop}
         handleComponent={Handle}
         style={elevation.sheet}
         backgroundStyle={{ backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }}

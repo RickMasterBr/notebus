@@ -7,7 +7,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { View } from "react-native";
 import { type RootParamList, getScreenEntry, navigationRef } from "../nav/screenEntries";
 import { presentationOf } from "../nav/screenPresentation";
-import { TelaScreen } from "../nav/TelaScreen";
+import { LineTripPill, TelaScreen } from "../nav/TelaScreen";
 import { usePlaces } from "../data/PlacesProvider";
 import { useStopIndex } from "../data/StopIndexProvider";
 import { SheetHost } from "../sheets/SheetHost";
@@ -39,6 +39,7 @@ function Inicio() {
       <RecordsButton />
       <SettingsButton />
       <SheetHost customBase={isEmpty ? <EmptyHome /> : undefined} />
+      <LineTripPill />
     </View>
   );
 }

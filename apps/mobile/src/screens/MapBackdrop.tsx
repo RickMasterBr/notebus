@@ -121,7 +121,9 @@ export function MapBackdrop() {
   }, [places.status, places.options, schedule]);
 
   const topSheet = state.stack[state.stack.length - 1];
-  const focusLineId = topSheet?.kind === "lineDetail" ? topSheet.lineId : null;
+  // A folha de um ponto aberta sobre a gaveta Linha não apaga o destaque (D-504).
+  const lineSheet = topSheet?.kind === "stop" ? state.stack[state.stack.length - 2] : topSheet;
+  const focusLineId = lineSheet?.kind === "lineDetail" ? lineSheet.lineId : null;
 
   const { focusStopIds, focusLineColor } = useMemo(() => {
     if (!focusLineId || schedule.status !== "ready") {
@@ -403,8 +405,8 @@ export function MapBackdrop() {
 
       const top = state.stack[state.stack.length - 1];
 
-      // Só age se a pilha é só a folha inicial, ou se a folha do topo é um ponto (kind: "stop")
-      if (state.stack.length > 1 && top?.kind !== "stop") {
+      // Só age se a pilha é só a folha inicial, ou se a folha do topo é um ponto ou a gaveta Linha (D-504)
+      if (state.stack.length > 1 && top?.kind !== "stop" && top?.kind !== "lineDetail") {
         return;
       }
 
