@@ -47,11 +47,13 @@ export function SheetHost({ customBase }: { customBase?: React.ReactNode } = {})
     if (DIAG_SCROLL) recordDiagEvent(`inicio pe=${homeLayerPointerEvents(stacked.length)} pilha=${stacked.length}`);
   }, [stacked.length]);
   // As folhas de baixo ficam sem toque, para os gesture handlers delas não disputarem o gesto com a folha do topo.
+  // D-504: com a gaveta Linha na pilha, a da Início some da vista sem desmontar (volta no mesmo detent).
+  const lineOpen = stacked.some((e) => e.kind === "lineDetail");
 
   return (
     <>
       <View
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, lineOpen && styles.hidden]}
         pointerEvents={homeLayerPointerEvents(stacked.length)}
       >
         {customBase ?? <HomeSheet />}
@@ -75,6 +77,8 @@ export function SheetHost({ customBase }: { customBase?: React.ReactNode } = {})
     </>
   );
 }
+
+const styles = StyleSheet.create({ hidden: { opacity: 0 } });
 
 function StackedSheetSlot({ entry }: { entry: SheetEntry }) {
   return (

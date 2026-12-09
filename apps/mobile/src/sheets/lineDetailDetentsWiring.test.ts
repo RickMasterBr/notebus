@@ -6,6 +6,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+// Traz os guardas da D-504 para dentro dos comandos de validação do contrato v1-e4-d1, que listam este arquivo.
+import "./lineSheetPlaceWiring.test";
 
 const root = process.env.NB_WIRING_ROOT ?? join(__dirname, "..");
 

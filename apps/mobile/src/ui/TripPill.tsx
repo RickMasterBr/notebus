@@ -38,7 +38,7 @@ const PILL_WIDTH = 250;
 /** Altura mínima da cápsula expandida (52 pt). */
 const PILL_MIN_HEIGHT = 52;
 /** Bolinha recolhida: 56 pt, o alvo mínimo de toque (44, 4.4 §5.12) mais 12 (achado 4 da S-323: com 44 o selo encostava no anel). */
-const PILL_BUBBLE = minTouch + 12;
+export const PILL_BUBBLE = minTouch + 12;
 /** Espessura do anel da bolinha. */
 const RING_WIDTH = 3;
 /** Quanto a pílula sobe ao entrar. */

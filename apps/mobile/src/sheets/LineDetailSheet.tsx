@@ -9,6 +9,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useMemo, useSt
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNow } from "../data/NowProvider";
+import { useRegistro } from "../data/RegistroProvider";
 import { useSchedule } from "../data/ScheduleProvider";
 import { lineProfile, lineProfileText } from "../data/lineProfile";
 import { baseTimes, controlPositions, officialTag, validFromText } from "../data/networkView";
@@ -24,6 +25,7 @@ import { minTouch, radius, space, type, useTheme } from "../theme";
 import { Chip } from "../ui/Chip";
 import { LineBadge } from "../ui/LineBadge";
 import { Skeleton } from "../ui/Skeleton";
+import { PILL_BUBBLE } from "../ui/TripPill";
 import { HiddenBelowSpacer } from "./HiddenBelowSpacer";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
@@ -63,6 +65,8 @@ export function LineDetailSheet({ id, lineId }: { id: number; lineId: string }) 
   const scheduleState = useSchedule();
   const now = useNow();
   const db = getSharedDb();
+  // A bolinha da viagem flutua sobre o canto desta folha: o fim da lista passa por cima dela.
+  const pillInset = useRegistro().tripCard ? PILL_BUBBLE + space.sm : 0;
 
   const [detent, setDetent] = useState<Detent>(1);
   const [handleHeight, setHandleHeight] = useState(0);
@@ -116,6 +120,7 @@ export function LineDetailSheet({ id, lineId }: { id: number; lineId: string }) 
       Handle: LineDetailHandle,
       onChange,
       enableContentPanningGesture: false,
+      mapFree: true,
     }),
     [onChange],
   );
@@ -190,7 +195,7 @@ export function LineDetailSheet({ id, lineId }: { id: number; lineId: string }) 
             <BottomSheetScrollView
               contentContainerStyle={[
                 styles.scrollContent,
-                { paddingBottom: insets.bottom + space.lg },
+                { paddingBottom: insets.bottom + space.lg + pillInset },
               ]}
               showsVerticalScrollIndicator={false}
             >

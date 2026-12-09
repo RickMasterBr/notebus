@@ -11,6 +11,7 @@
  * uma passagem de uma viagem. Cada folha leva o que precisa para se desenhar.
  */
 import type { DayTypeCode } from "@notebus/domain";
+import { DESTINO } from "../nav/screenRouting";
 
 export type SettingsPageId = "name" | "margin" | "days" | "holidays" | "map" | "backup" | "about" | "network_import";
 
@@ -106,7 +107,12 @@ export function sheetReducer(state: SheetStackState, action: SheetAction): Sheet
       // Regra: a mesma folha nunca aparece duas vezes na pilha. Já no topo: nada a fazer (duplo toque na pílula ou no resultado).
       // Já na pilha, mas por baixo: sobe para o topo, com id novo (a folha é montada de novo e a tela volta a bater com a pilha).
       if (sameSheet(activeSheet(state), action.sheet)) return state;
-      const kept = state.stack.filter((e, i) => i === 0 || !sameSheet(e, action.sheet));
+      // D-504: a gaveta Linha ocupa o lugar da Início, então as folhas sobre o Início (a Busca etc.) saem do caminho.
+      const under =
+        action.sheet.kind === "lineDetail"
+          ? state.stack.filter((e, i) => i === 0 || e.kind === "lineDetail" || DESTINO[e.kind] === "tela")
+          : state.stack;
+      const kept = under.filter((e, i) => i === 0 || !sameSheet(e, action.sheet));
       return { ...state, stack: [...kept, { ...action.sheet, id: state.nextId }], nextId: state.nextId + 1 };
     }
     case "close": {
