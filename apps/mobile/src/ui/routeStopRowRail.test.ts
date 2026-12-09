@@ -35,3 +35,23 @@ describe("RouteStopRow trilho (achado 12)", () => {
     expect(source).toContain("borderWidth: 3");
   });
 });
+
+describe("trilho atravessa a borda da linha (DF-06)", () => {
+  it("C1: borda da linha vem de ROW_BORDER = 1.5 no destaque e no rowBorderDefault", () => {
+    expect(source).toContain("const ROW_BORDER = 1.5");
+    expect(block("rowBorderDefault")).toContain("borderWidth: ROW_BORDER");
+    const beforeStyles = source.slice(0, source.indexOf("StyleSheet.create"));
+    expect(beforeStyles).toContain("borderWidth: ROW_BORDER");
+    expect(source).not.toContain("borderWidth: 1.5");
+  });
+
+  it("C2: trilhos de cima e de baixo atravessam -ROW_BORDER em vez de parar em 0", () => {
+    const top = block("timelineTrackTop");
+    expect(top).toContain("top: -ROW_BORDER");
+    expect(top).not.toContain("top: 0");
+
+    const bottom = block("timelineTrackBottom");
+    expect(bottom).toContain("bottom: -ROW_BORDER");
+    expect(bottom).not.toContain("bottom: 0");
+  });
+});
