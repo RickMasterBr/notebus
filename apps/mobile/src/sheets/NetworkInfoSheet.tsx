@@ -33,6 +33,7 @@ import { ListRow } from "../ui/ListRow";
 import { SheetHandle } from "./SheetHandle";
 import { type StackedDetents, StackedSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
 
@@ -161,6 +162,7 @@ export function NetworkInfoSheet({ id }: { id: number }) {
                 accessibilityLabel={`${t("network.valid_from")}. ${info.validFrom}`}
               />
             </View>
+            <ScreenBottomSpacer />
           </BottomSheetScrollView>
         </View>
       </StackedSheet>

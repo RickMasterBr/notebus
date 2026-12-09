@@ -44,6 +44,7 @@ import { hitSlopToMinTouch } from "../ui/touch";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
 const TitleContext = createContext<string>("");
@@ -513,6 +514,7 @@ export function RecordTripScreen({
                     ? t("sheet_records.page.delete_hint")
                     : t("sheet_records.page.delete_hint_single")}
                 </Text>
+                <ScreenBottomSpacer />
               </BottomSheetScrollView>
             )}
           </View>

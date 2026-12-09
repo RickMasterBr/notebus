@@ -45,6 +45,7 @@ import { CheckGlyph } from "../ui/Glyphs";
 import { SheetHandle } from "./SheetHandle";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { pressedStyle } from "../ui/pressed";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
@@ -342,6 +343,7 @@ export function RepeatSheet({ id, alarmId }: { id: number; alarmId: string }) {
                 </Text>
               </Pressable>
             </View>
+            <ScreenBottomSpacer />
           </BottomSheetScrollView>
         </View>
 

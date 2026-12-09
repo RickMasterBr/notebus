@@ -66,6 +66,7 @@ import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet
 import { footerTotalHeight } from "./footerNote";
 import { placeFooterHeight, placeSheetFrame } from "./placeFrame";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { useKeyboardHeight } from "./useKeyboardHeight";
 import type { DayTypeCode } from "@notebus/domain";
 import { pressedStyle } from "../ui/pressed";
@@ -734,6 +735,7 @@ export function LineEditSheet({ id, initialStop }: { id: number; initialStop?: L
                   </Text>
                 ) : null}
               </View>
+              <ScreenBottomSpacer />
             </BottomSheetScrollView>
           </View>
 

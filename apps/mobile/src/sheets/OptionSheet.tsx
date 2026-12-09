@@ -32,6 +32,7 @@ import { SheetHandle } from "./SheetHandle";
 import { useAlightPick, useSheets, useStopPick } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { pressedStyle } from "../ui/pressed";
 import { hitSlopToMinTouch } from "../ui/touch";
 
@@ -909,6 +910,7 @@ export function OptionSheet({
                 </Pressable>
               ) : null}
             </View>
+            <ScreenBottomSpacer />
           </BottomSheetScrollView>
         </View>
       </StackedSheet>

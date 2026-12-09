@@ -31,6 +31,7 @@ import { NbSwitch } from "../ui/NbSwitch";
 import { SheetHandle } from "./SheetHandle";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { pressedStyle } from "../ui/pressed";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
@@ -199,6 +200,7 @@ export function HolidaySheet({ id }: { id: number }) {
                 </Text>
               </Pressable>
             </View>
+            <ScreenBottomSpacer />
           </BottomSheetScrollView>
         </View>
 

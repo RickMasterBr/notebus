@@ -27,6 +27,7 @@ import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { placeFooterHeight, placeSheetFrame } from "./placeFrame";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import type { SheetContent } from "./stack";
 import { pressedStyle } from "../ui/pressed";
 import { hitSlopToMinTouch } from "../ui/touch";
@@ -456,6 +457,7 @@ export function PlaceSheet({
               </View>
             ) : null}
 
+            <ScreenBottomSpacer />
           </BottomSheetScrollView>
           </View>
           {/* Rodapé fixo com botão Salvar */}

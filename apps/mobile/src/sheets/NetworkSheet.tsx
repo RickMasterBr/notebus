@@ -39,6 +39,7 @@ import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { closeAndClearSwipeable, openSingleSwipeable } from "./swipeCoordinator";
 import { useKeyboardHeight } from "./useKeyboardHeight";
 import { pressedStyle } from "../ui/pressed";
@@ -485,6 +486,7 @@ export function NetworkSheet({ id }: { id: number }) {
                 { paddingBottom: insets.bottom + space.lg + keyboardHeight },
               ]}
               showsVerticalScrollIndicator={false}
+              ListFooterComponent={ScreenBottomSpacer}
             />
           )}
         </View>

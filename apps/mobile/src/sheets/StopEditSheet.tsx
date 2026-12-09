@@ -55,6 +55,7 @@ import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet
 import { afterCreateActions, showUndoAfterSave } from "../data/stopCreateFlow";
 import { placeFooterHeight, placeSheetFrame } from "./placeFrame";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { useKeyboardHeight } from "./useKeyboardHeight";
 import { pressedStyle } from "../ui/pressed";
 
@@ -599,6 +600,7 @@ export function StopEditSheet({
                   </View>
                 </>
               )}
+              <ScreenBottomSpacer />
             </BottomSheetScrollView>
           </View>
 

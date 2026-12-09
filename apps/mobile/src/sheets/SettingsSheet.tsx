@@ -86,6 +86,7 @@ import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { activeSheet, type SettingsPageId } from "./stack";
 import { closeAndClearSwipeable, openSingleSwipeable } from "./swipeCoordinator";
 import { useKeyboardHeight } from "./useKeyboardHeight";
@@ -927,6 +928,7 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
                   {page === "about" && <AboutPage />}
                 </View>
               )}
+              <ScreenBottomSpacer />
             </BottomSheetScrollView>
           </View>
         </StackedSheet>
