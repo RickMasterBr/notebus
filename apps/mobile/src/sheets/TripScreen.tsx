@@ -1,4 +1,8 @@
-import { BottomSheetFlatList, BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import {
+  BottomSheetFlatList,
+  type BottomSheetFlatListMethods,
+  BottomSheetTextInput,
+} from "@gorhom/bottom-sheet";
 import { baseTimeAt, displayCenter, expectedTime } from "@notebus/domain";
 import * as Haptics from "expo-haptics";
 import {
@@ -42,8 +46,11 @@ import { TripProgress } from "../ui/TripProgress";
 import { TripStopRow } from "../ui/TripStopRow";
 import { pressedStyle } from "../ui/pressed";
 import { DIAG_SCROLL, recordDiagEvent } from "./diagScroll";
+import { fullListRender, highlightIndex } from "./fullListRender";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+
+type TripListRef = BottomSheetFlatListMethods;
 
 const HeightContext = createContext<(height: number) => void>(() => {});
 const TitleContext = createContext<string>("");
@@ -91,11 +98,13 @@ export function TripScreen({ id }: { id: number }) {
   const openedAt = openedAtRef.current;
 
   const doneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const busyRef = useRef(false);
 
   useEffect(() => {
     return () => {
       if (doneTimerRef.current) clearTimeout(doneTimerRef.current);
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     };
   }, []);
 
@@ -257,11 +266,51 @@ export function TripScreen({ id }: { id: number }) {
     if (targetRow) void handleAlightRow(targetRow);
   }, [choosing, rows, highlightedPosition, handleAlightRow]);
 
-  const initialScrollIndex = useMemo(() => {
-    if (highlightedPosition === null) return undefined;
-    const idx = rows.findIndex((r) => r.position === highlightedPosition);
-    return idx >= 0 ? idx : undefined;
-  }, [rows, highlightedPosition]);
+  const initialScrollIndex = useMemo(
+    () => highlightIndex(filteredRows, highlightedPosition),
+    [filteredRows, highlightedPosition],
+  );
+
+  const listRef = useRef<TripListRef>(null);
+  const scrolledToRef = useRef<number | null>(null);
+  const retriesRef = useRef(0);
+
+  const scrollToHighlight = useCallback(() => {
+    if (initialScrollIndex === undefined || scrolledToRef.current === highlightedPosition) return;
+    scrolledToRef.current = highlightedPosition;
+    retriesRef.current = 0;
+    listRef.current?.scrollToIndex({
+      index: initialScrollIndex,
+      animated: false,
+      viewPosition: 0.3,
+    });
+  }, [initialScrollIndex, highlightedPosition]);
+
+  const handleScrollToIndexFailed = useCallback(
+    (info: { index: number; highestMeasuredFrameIndex: number; averageItemLength: number }) => {
+      if (DIAG_SCROLL) {
+        recordDiagEvent(`viagem scrollToIndex falhou index=${info.index} medido=${info.highestMeasuredFrameIndex}`);
+      }
+      listRef.current?.scrollToOffset({
+        offset: info.averageItemLength * info.index,
+        animated: false,
+      });
+      if (retriesRef.current >= 3) return;
+      retriesRef.current += 1;
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = setTimeout(() => {
+        if (DIAG_SCROLL) {
+          recordDiagEvent(`viagem scrollToIndex nova tentativa n=${retriesRef.current}`);
+        }
+        listRef.current?.scrollToIndex({
+          index: info.index,
+          animated: false,
+          viewPosition: 0.3,
+        });
+      }, 100);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!DIAG_SCROLL) return;
@@ -345,14 +394,10 @@ export function TripScreen({ id }: { id: number }) {
               <>
                 <BottomSheetFlatList
                   data={filteredRows}
+                  ref={listRef}
                   keyExtractor={(item) => String(item.position)}
-                  initialScrollIndex={initialScrollIndex}
-                  onScrollToIndexFailed={(info) => {
-                    if (!DIAG_SCROLL) return;
-                    const index = info.index;
-                    const medido = info.highestMeasuredFrameIndex;
-                    recordDiagEvent(`viagem scrollToIndex falhou index=${index} medido=${medido}`);
-                  }}
+                  {...fullListRender(filteredRows.length)}
+                  onScrollToIndexFailed={handleScrollToIndexFailed}
                   onLayout={
                     DIAG_SCROLL
                       ? (e) => {
@@ -361,14 +406,12 @@ export function TripScreen({ id }: { id: number }) {
                         }
                       : undefined
                   }
-                  onContentSizeChange={
-                    DIAG_SCROLL
-                      ? (_w, h) =>
-                          recordDiagEvent(
-                            `viagem lista conteudo h=${h} linhas=${filteredRows.length}`,
-                          )
-                      : undefined
-                  }
+                  onContentSizeChange={(_w, h) => {
+                    if (DIAG_SCROLL) {
+                      recordDiagEvent(`viagem lista conteudo h=${h} linhas=${filteredRows.length}`);
+                    }
+                    if (h > 0) scrollToHighlight();
+                  }}
                   ListHeaderComponent={
                     <View style={styles.headerContainer}>
                       {header.kind === "ongoing" ? (

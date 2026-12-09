@@ -55,9 +55,10 @@ describe("TripScreen registra destaque, falha do scrollToIndex, layout e conteú
     expect(trip.slice(inicio, linha)).toContain("if (!DIAG_SCROLL) return;");
   });
 
-  it("mantém initialScrollIndex e guarda onScrollToIndexFailed com if (!DIAG_SCROLL) return;", () => {
-    expect(trip).toContain("initialScrollIndex={initialScrollIndex}");
-    expect(trip).toContain("onScrollToIndexFailed={(info) => { if (!DIAG_SCROLL) return;");
+  it("liga onScrollToIndexFailed ao handler com nova tentativa e registra a falha só com DIAG_SCROLL (DF-05)", () => {
+    expect(trip).toContain("onScrollToIndexFailed={handleScrollToIndexFailed}");
+    expect(trip).toContain("if (DIAG_SCROLL) { recordDiagEvent(`viagem scrollToIndex falhou index=");
+    expect(trip).not.toContain("initialScrollIndex={initialScrollIndex}");
   });
 });
 

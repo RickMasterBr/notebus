@@ -49,6 +49,7 @@ import { TripRecordCard } from "../ui/TripRecordCard";
 import { WeekSummaryRow } from "../ui/WeekSummaryRow";
 import { PendingSwipeRow } from "./PendingSwipeRow";
 import { DIAG_SCROLL, recordDiagEvent } from "./diagScroll";
+import { fullListRender } from "./fullListRender";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
@@ -563,9 +564,7 @@ export function RecordsScreen({ id }: { id: number }) {
             data={rows}
             keyExtractor={(item) => item.key}
             renderItem={renderItem}
-            initialNumToRender={12}
-            windowSize={7}
-            maxToRenderPerBatch={10}
+            {...fullListRender(rows.length)}
             removeClippedSubviews={false}
             onLayout={
               DIAG_SCROLL
