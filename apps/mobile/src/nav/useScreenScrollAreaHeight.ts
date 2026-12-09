@@ -2,6 +2,7 @@ import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { containerHeightOf, detentMetrics } from "../sheets/scrollInset";
 import { useTripPillInset } from "../ui/TripPill";
+import { screenBottomSpace } from "./screenBottom";
 import { useScreenEntry } from "./ScreenContext";
 import { screenScrollAreaHeight } from "./screenScrollArea";
 
@@ -16,7 +17,6 @@ export function useScreenScrollAreaHeight(
   const entry = useScreenEntry();
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const pillInset = useTripPillInset();
 
   if (entry !== null) {
     return Math.max(
@@ -24,8 +24,8 @@ export function useScreenScrollAreaHeight(
       screenScrollAreaHeight({
         windowHeight: window.height,
         topInset: insets.top,
-        bottomInset: insets.bottom,
-        pillInset,
+        bottomInset: 0,
+        pillInset: 0,
         handleHeight,
       }),
     );
@@ -38,4 +38,14 @@ export function useScreenScrollAreaHeight(
         ?.scrollAreaHeight ?? 0,
     ),
   );
+}
+
+/**
+ * Espaço no fim do conteúdo de telas cheias (área segura mais pílula); 0 em folha (D-506).
+ */
+export function useScreenBottomSpace(): number {
+  const entry = useScreenEntry();
+  const insets = useSafeAreaInsets();
+  const pillInset = useTripPillInset();
+  return screenBottomSpace(entry !== null, insets.bottom, pillInset);
 }
