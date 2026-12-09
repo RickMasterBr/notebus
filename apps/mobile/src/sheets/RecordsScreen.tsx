@@ -53,6 +53,7 @@ import { fullListRender } from "./fullListRender";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { closeAndClearSwipeable, openSingleSwipeable } from "./swipeCoordinator";
 import { pressedStyle } from "../ui/pressed";
 import { hitSlopToMinTouch } from "../ui/touch";
@@ -596,6 +597,7 @@ export function RecordsScreen({ id }: { id: number }) {
               { paddingBottom: insets.bottom + space.md },
             ]}
             showsVerticalScrollIndicator={false}
+            ListFooterComponent={ScreenBottomSpacer}
           />
         </View>
       </StackedSheet>

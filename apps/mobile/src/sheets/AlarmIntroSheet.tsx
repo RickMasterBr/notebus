@@ -21,6 +21,7 @@ import { minTouch, radius, space, type, useTheme } from "../theme";
 import { SheetHandle } from "./SheetHandle";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { pressedStyle } from "../ui/pressed";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
@@ -191,6 +192,7 @@ export function AlarmIntroSheet({
                 </View>
               </View>
             )}
+            <ScreenBottomSpacer />
           </BottomSheetScrollView>
         </View>
       </StackedSheet>

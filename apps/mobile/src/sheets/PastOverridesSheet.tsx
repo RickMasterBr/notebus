@@ -35,6 +35,7 @@ import { minTouch, radius, space, type, useTheme } from "../theme";
 import { SheetHandle } from "./SheetHandle";
 import { type StackedDetents, StackedSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { activeSheet } from "./stack";
 import { useSheets } from "./SheetsContext";
 import { closeAndClearSwipeable, openSingleSwipeable } from "./swipeCoordinator";
@@ -140,6 +141,7 @@ export function PastOverridesSheet({ id }: { id: number }) {
                 ))}
               </View>
             )}
+            <ScreenBottomSpacer />
           </BottomSheetScrollView>
         </View>
       </StackedSheet>

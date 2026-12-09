@@ -83,11 +83,11 @@ describe("ScreenSheetFrame containerLayoutState (C5)", () => {
 });
 
 describe("ScreenSheetFrame preservação (C6)", () => {
-  it("mantém snapPoints={FULL}, animateOnMount={false}, topInset={insets.top}, paddingBottom: insets.bottom e enablePanDownToClose={false}", () => {
+  it("mantém snapPoints={FULL}, animateOnMount={false}, topInset={insets.top}, paddingBottom: bottomPadding e enablePanDownToClose={false}", () => {
     expect(frame).toContain("snapPoints={FULL}");
     expect(frame).toContain("animateOnMount={false}");
     expect(frame).toContain("topInset={insets.top}");
-    expect(frame).toContain("paddingBottom: insets.bottom");
+    expect(frame).toContain("paddingBottom: bottomPadding");
     expect(frame).toContain("enablePanDownToClose={false}");
   });
 });

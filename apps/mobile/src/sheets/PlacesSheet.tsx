@@ -28,6 +28,7 @@ import { useReorderTransition } from "../ui/useReorderTransition";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { pressedStyle } from "../ui/pressed";
 
 const HeightContext = createContext<(height: number) => void>(() => {});
@@ -278,6 +279,7 @@ export function PlacesSheet({ id }: { id: number }) {
               </>
             )}
 
+            <ScreenBottomSpacer />
           </BottomSheetScrollView>
         </View>
       </StackedSheet>

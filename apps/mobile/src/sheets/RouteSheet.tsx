@@ -31,6 +31,7 @@ import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { closeAndClearSwipeable, openSingleSwipeable } from "./swipeCoordinator";
 import { pressedStyle } from "../ui/pressed";
 
@@ -391,6 +392,7 @@ export function RouteSheet({ id, routeId }: { id: number; routeId: string }) {
                 {t("route.add_option")}
               </Text>
             </Pressable>
+            <ScreenBottomSpacer />
           </BottomSheetScrollView>
         </View>
       </StackedSheet>

@@ -52,6 +52,7 @@ import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 import { pressedStyle } from "../ui/pressed";
 import { hitSlopToMinTouch } from "../ui/touch";
 
@@ -630,6 +631,7 @@ function RecordSheetLoaded({
               {t("sheet_record.delete")}
             </Text>
           </Pressable>
+          <ScreenBottomSpacer />
         </BottomSheetScrollView>
         </View>
 

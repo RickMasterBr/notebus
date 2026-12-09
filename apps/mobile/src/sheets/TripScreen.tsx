@@ -49,6 +49,7 @@ import { DIAG_SCROLL, recordDiagEvent } from "./diagScroll";
 import { fullListRender, highlightIndex } from "./fullListRender";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
+import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
 
 type TripListRef = BottomSheetFlatListMethods;
 
@@ -485,6 +486,7 @@ export function TripScreen({ id }: { id: number }) {
                     { paddingBottom: space.md },
                   ]}
                   showsVerticalScrollIndicator={false}
+                  ListFooterComponent={ScreenBottomSpacer}
                 />
                 <View
                   style={[

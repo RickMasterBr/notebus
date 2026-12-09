@@ -49,9 +49,10 @@ describe("TelaScreen desenha a pílula (C5)", () => {
 });
 
 describe("ScreenSheetFrame reserva o espaço da pílula (C6)", () => {
-  it("soma useTripPillInset() ao paddingBottom do conteúdo", () => {
+  it("o paddingBottom do conteúdo vem de frameBottomPadding com useTripPillInset() (D-506)", () => {
     expect(frame).toContain("useTripPillInset()");
-    expect(frame).toContain("paddingBottom: insets.bottom + pillInset");
+    expect(frame).toContain("frameBottomPadding(entry?.kind ?? null, insets.bottom, pillInset)");
+    expect(frame).toContain("paddingBottom: bottomPadding");
   });
 
   it("continua com as props de acessibilidade do BottomSheet", () => {
