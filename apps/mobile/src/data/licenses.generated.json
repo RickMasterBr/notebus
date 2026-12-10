@@ -1362,6 +1362,11 @@
       "license": "MIT"
     },
     {
+      "name": "expo-battery",
+      "version": "57.0.3",
+      "license": "MIT"
+    },
+    {
       "name": "expo-constants",
       "version": "57.0.20",
       "license": "MIT"
@@ -1422,6 +1427,11 @@
       "license": "MIT"
     },
     {
+      "name": "expo-sensors",
+      "version": "57.0.3",
+      "license": "MIT"
+    },
+    {
       "name": "expo-server",
       "version": "57.0.3",
       "license": "MIT"
@@ -1439,6 +1449,11 @@
     {
       "name": "expo-status-bar",
       "version": "57.0.1",
+      "license": "MIT"
+    },
+    {
+      "name": "expo-task-manager",
+      "version": "57.0.21",
       "license": "MIT"
     },
     {
@@ -2699,6 +2714,11 @@
     {
       "name": "unicode-property-aliases-ecmascript",
       "version": "2.2.0",
+      "license": "MIT"
+    },
+    {
+      "name": "unimodules-app-loader",
+      "version": "57.0.2",
       "license": "MIT"
     },
     {
