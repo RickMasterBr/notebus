@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
     inputs:
       variante:
-        description: "normal = NoteBus de sempre; dev = 'NoteBus Dev', outro app (com.rickmasterbr.notebus.dev), instala ao lado, com banco próprio."
+        description: "normal = NoteBus de sempre; dev = 'NoteBus Dev', outro app (com.rickmasterbr.notebus.dev), instala ao lado, com banco próprio; spike = 'NoteBus Spike' (SPK-10, só na branch spike/spk10)."
         type: choice
         default: normal
-        options: [normal, dev]
+        options: [normal, dev, spike]
       test_migration:
         description: "Build de teste (A6/A7): nenhuma, add_column ou fail. Em build normal, deixe 'nenhuma'."
         type: choice
@@ -36,6 +36,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # SPK-10 (D-487): o spike tem entrada própria; o index.ts e o App.tsx do app de verdade não entram no pacote.
+      - name: Entrada do spike
+        if: ${{ inputs.variante == 'spike' }}
+        working-directory: apps/mobile
+        run: npm pkg set main=spike/index.ts
       - name: Registrar o SHA da build
         run: echo "EXPO_PUBLIC_BUILD_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
       - name: Gerar o projeto nativo (prebuild)
@@ -68,5 +73,5 @@ jobs:
           ls -lh NoteBus.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: NoteBus-ipa${{ env.NOTEBUS_VARIANT == 'dev' && '-dev' || '' }}${{ env.EXPO_PUBLIC_NOTEBUS_TEST_MIGRATION && format('-{0}', env.EXPO_PUBLIC_NOTEBUS_TEST_MIGRATION) || '' }}${{ inputs.diag && '-diag' || '' }}
+          name: NoteBus-ipa${{ env.NOTEBUS_VARIANT == 'dev' && '-dev' || env.NOTEBUS_VARIANT == 'spike' && '-spike' || '' }}${{ env.EXPO_PUBLIC_NOTEBUS_TEST_MIGRATION && format('-{0}', env.EXPO_PUBLIC_NOTEBUS_TEST_MIGRATION) || '' }}${{ inputs.diag && '-diag' || '' }}
           path: apps/mobile/ios/NoteBus.ipa
