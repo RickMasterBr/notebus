@@ -34,6 +34,8 @@ function makeRow(partial: Partial<ObservationRow> & { id: string; observedAt: nu
     rideId: partial.rideId ?? null,
     matchRuleVersion: 1,
     reviewDismissedAt: partial.reviewDismissedAt ?? null,
+    origin: "tap",
+    uncertaintyS: null,
     source: "user",
     gpsLat: null,
     gpsLon: null,

@@ -17,7 +17,7 @@ const PLAN_TABLES = [
   "network", "dataset", "stop", "line", "pattern", "pattern_stop",
   "day_type", "holiday", "date_override", "season", "timetable", "trip", "trip_day_type", "stop_time",
   "frequency", "frequency_day_type",
-  "observation", "ride",
+  "observation", "ride", "journey", "journey_event", "stop_visit", "shadow_guess",
   "place", "walk_time", "route", "option", "setting",
   "departure_alarm", "alarm_event", "trip_date", "pattern_stop_dist",
 ];
@@ -57,7 +57,7 @@ function expectNoRowLost(before: ReturnType<typeof snapshot>, after: ReturnType<
 }
 
 describe("migração v1 (0000_init)", () => {
-  it("vazio → v1: cria as 27 tabelas do plano, com as colunas de schema.ts", async () => {
+  it("vazio → v1: cria as 31 tabelas do plano, com as colunas de schema.ts", async () => {
     const { conn, migrate } = setup();
     expect(await migrate(migrations)).toMatchObject({ status: "migrated", from: 0, to: migrations.length });
     expect(await conn.userVersion()).toBe(migrations.length);

@@ -40,7 +40,7 @@ const rows = (sqlite: ReturnType<typeof open>["sqlite"]) =>
 
 describe("pattern_stop_dist: migração, importador, carregamento (ideia 310, parte 2)", () => {
   it("a migração nova só cria pattern_stop_dist e seus índices únicos", () => {
-    const last = migrations[migrations.length - 1]!;
+    const last = migrations[5]!; // a sexta migração (pattern_stop_dist); a última deixou de ser ela com a sétima
     const sql = last.sql;
     expect(sql).toContain("CREATE TABLE `pattern_stop_dist`");
     expect(sql).not.toMatch(/ALTER TABLE|DROP /);

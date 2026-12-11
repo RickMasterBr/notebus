@@ -7,7 +7,6 @@ import { describe, expect, it } from "vitest";
 import {
   BACKUP_FORMAT_VERSION,
   BACKUP_SETTING_KEYS,
-  BACKUP_TABLES,
   BACKUP_V3_COLUMNS,
   BACKUP_V4_COLUMNS,
   OFFICIAL_EDIT_TABLES,
@@ -28,11 +27,11 @@ const HOLIDAY_V4 = ["id", "created_at", "updated_at", "deleted_at", "source", "o
 
 describe("E-08: contrato da formatVersion 4", () => {
   it("a 4 acrescenta só holiday.recurring, depois de scope; o contrato da 3 está intacto", () => {
-    expect(BACKUP_FORMAT_VERSION).toBe(4);
+    expect(BACKUP_FORMAT_VERSION).toBe(5);
     expect(BACKUP_V3_COLUMNS.holiday).toEqual(HOLIDAY_V4.filter((c) => c !== "recurring"));
     expect(BACKUP_V4_COLUMNS.holiday).toEqual(HOLIDAY_V4);
     expect(Object.keys(BACKUP_V4_COLUMNS)).toEqual(Object.keys(BACKUP_V3_COLUMNS));
-    for (const t of BACKUP_TABLES) if (t !== "holiday") expect(BACKUP_V4_COLUMNS[t]).toEqual(BACKUP_V3_COLUMNS[t]);
+    for (const t of Object.keys(BACKUP_V4_COLUMNS) as (keyof typeof BACKUP_V4_COLUMNS)[]) if (t !== "holiday") expect(BACKUP_V4_COLUMNS[t]).toEqual(BACKUP_V3_COLUMNS[t]);
     expect(OFFICIAL_EDIT_TABLES).toContain("holiday");
   });
 
@@ -53,7 +52,7 @@ describe("E-08 (a): 3 → 4 põe recurring = 0 depois de scope, nas duas tabelas
     expect(JSON.stringify(raw)).toBe(before);
     if (!up.ok) throw new Error(up.detail);
     const tables = up.backup.tables;
-    expect(up.backup.formatVersion).toBe(4);
+    expect(up.backup.formatVersion).toBe(5);
     expect(Object.keys(tables.holiday[0]!)).toEqual(HOLIDAY_V4);
     expect(tables.holiday[0]!.recurring).toBe(0);
     expect(Object.keys(tables.official_edits.holiday![0]!)).toEqual(HOLIDAY_V4);
@@ -63,7 +62,7 @@ describe("E-08 (a): 3 → 4 põe recurring = 0 depois de scope, nas duas tabelas
 
   it("arquivo v3 sem feriado nenhum também sobe (listas vazias)", () => {
     const up = migrateBackup({ formatVersion: 3, tables: { holiday: [], official_edits: {} } });
-    expect(up).toMatchObject({ ok: true, backup: { formatVersion: 4, tables: { holiday: [] } } });
+    expect(up).toMatchObject({ ok: true, backup: { formatVersion: 5, tables: { holiday: [] } } });
   });
 });
 
@@ -72,7 +71,7 @@ describe("E-08 (c, d): arquivos antigos e mais novos", () => {
     for (const name of ["format-v1.json", "format-v2.json", "format-v3.json"]) {
       const parsed = await parseBackup(readFixture(name), deps);
       if (!parsed.ok) throw new Error(`${name}: ${parsed.problem}: ${parsed.detail}`);
-      expect(parsed.backup.formatVersion).toBe(4);
+      expect(parsed.backup.formatVersion).toBe(5);
       for (const row of parsed.backup.tables.holiday) expect([name, row.recurring]).toEqual([name, 0]);
     }
   });
@@ -81,15 +80,15 @@ describe("E-08 (c, d): arquivos antigos e mais novos", () => {
     const parsed = await parseBackup(readFixture("format-v4.json"), deps);
     if (!parsed.ok) throw new Error(`${parsed.problem}: ${parsed.detail}`);
     const file: BackupFile = parsed.backup;
-    expect(file.formatVersion).toBe(4);
+    expect(file.formatVersion).toBe(5);
     expect(file.tables.holiday.map((r) => [r.scope, r.date, r.recurring])).toEqual([["manual", "2027-03-03", 1]]);
     expect(file.tables.date_override).toHaveLength(1);
     const settings = Object.fromEntries(file.tables.setting.map((r) => [r.key, r.value]));
     expect(settings).toMatchObject({ margin_minutes: "5", include_municipal_holidays: "false", alarms_allowed: "true" });
   });
 
-  it("formatVersion 5 (mais nova que o app) → format_newer", () => {
-    expect(migrateBackup({ formatVersion: 5 })).toMatchObject({ ok: false, problem: "format_newer" });
+  it("formatVersion 6 (mais nova que o app) → format_newer", () => {
+    expect(migrateBackup({ formatVersion: 6 })).toMatchObject({ ok: false, problem: "format_newer" });
   });
 });
 

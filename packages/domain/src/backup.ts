@@ -17,7 +17,7 @@
 import { clampMargin } from "./margin";
 
 export const BACKUP_FORMAT = "notebus-backup";
-export const BACKUP_FORMAT_VERSION = 4;
+export const BACKUP_FORMAT_VERSION = 5;
 
 /** Valor de uma coluna como o SQLite guarda (JSON e booleanos já vêm como texto e 0/1). */
 export type BackupValue = string | number | null;
@@ -92,11 +92,23 @@ export const BACKUP_V4_COLUMNS = {
   holiday: [...OFFICIAL, "network_id", "date", "name", "scope", "recurring"],
 } as const satisfies Record<string, readonly string[]>;
 
-export type BackupTableName = keyof typeof BACKUP_V4_COLUMNS;
-export const BACKUP_TABLES = Object.keys(BACKUP_V4_COLUMNS) as BackupTableName[];
+/**
+ * Tabelas e colunas da `formatVersion` 5 (a atual, ADR-0010): as da 4 mais `observation.origin` e `observation.uncertainty_s`
+ * (no fim da tabela, na ordem do esquema) e as tabelas `stop_visit` e `shadow_guess`. `journey` e `journey_event` ficam fora
+ * (estado transitório). Iguais ao esquema (um teste do app confere coluna por coluna).
+ */
+export const BACKUP_V5_COLUMNS = {
+  ...BACKUP_V4_COLUMNS,
+  observation: [...BACKUP_V4_COLUMNS.observation, "origin", "uncertainty_s"],
+  stop_visit: [...COMMON, "stop_id", "pattern_stop_id", "arrived_at", "left_at", "outcome", "origin", "journey_id"],
+  shadow_guess: [...COMMON, "transition", "at", "pattern_stop_id", "would_be_state", "evidence_json", "answer", "answered_at", "journey_id"],
+} as const satisfies Record<string, readonly string[]>;
+
+export type BackupTableName = keyof typeof BACKUP_V5_COLUMNS;
+export const BACKUP_TABLES = Object.keys(BACKUP_V5_COLUMNS) as BackupTableName[];
 
 /** Tabelas que podem ter dados oficiais editados por você (`source = official_edited`). */
-export const OFFICIAL_EDIT_TABLES = BACKUP_TABLES.filter((t) => BACKUP_V4_COLUMNS[t].includes("official_key" as never));
+export const OFFICIAL_EDIT_TABLES = BACKUP_TABLES.filter((t) => BACKUP_V5_COLUMNS[t].includes("official_key" as never));
 
 /**
  * Chaves do `setting` que vão no backup: só as **suas preferências**. Estado do aparelho ou da sessão não vai nem volta
@@ -152,7 +164,7 @@ export interface BackupInput {
 
 /** Linha com as colunas do contrato, nesta ordem. Coluna que faltar vira `null`; coluna a mais é recusada. */
 function orderRow(table: BackupTableName, row: BackupRow): BackupRow {
-  const columns = BACKUP_V4_COLUMNS[table] as readonly string[];
+  const columns = BACKUP_V5_COLUMNS[table] as readonly string[];
   const extra = Object.keys(row).filter((k) => !columns.includes(k));
   if (extra.length > 0) throw new Error(`backup: coluna fora do formato ${BACKUP_FORMAT_VERSION} em ${table}: ${extra.join(", ")}`);
   const out: BackupRow = {};
@@ -334,6 +346,17 @@ const UPGRADES: Record<number, (file: Record<string, unknown>) => Record<string,
       },
     };
   },
+  // 4 → 5 (ADR-0010): cada registro vira `origin = 'tap'` e `uncertainty_s = null`; `stop_visit` e `shadow_guess` entram vazias.
+  4: (file) => {
+    const tables = isObject(file.tables) ? file.tables : {};
+    const addToObservation = (row: unknown) => withColumnAfter(withColumnAfter(row, "review_dismissed_at", "origin", "tap"), "origin", "uncertainty_s");
+    return {
+      ...file,
+      formatVersion: 5,
+      counts: { ...(isObject(file.counts) ? file.counts : {}), stop_visit: 0, shadow_guess: 0 },
+      tables: { ...tables, observation: mapRows(tables.observation, addToObservation), stop_visit: [], shadow_guess: [] },
+    };
+  },
 };
 
 /**
@@ -389,7 +412,7 @@ function shapeProblem(b: BackupFile): string | null {
   if (!isObject(b.counts) || !isObject(b.tables) || !isObject(b.tables.official_edits)) return "tabelas ausentes";
   const checkRows = (table: BackupTableName, rows: unknown): string | null => {
     if (!Array.isArray(rows)) return `${table}: não é lista`;
-    const columns = BACKUP_V4_COLUMNS[table] as readonly string[];
+    const columns = BACKUP_V5_COLUMNS[table] as readonly string[];
     for (const row of rows) {
       if (!isObject(row) || typeof row.id !== "string" || typeof row.updated_at !== "number") return `${table}: linha sem id ou updated_at`;
       const keys = Object.keys(row);
