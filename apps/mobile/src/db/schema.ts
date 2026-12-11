@@ -247,6 +247,10 @@ export const observation = sqliteTable("observation", {
 
   // CONFERÊNCIA
   reviewDismissedAt: integer("review_dismissed_at"), // "Não sei" na TL-09 (D-057)
+
+  // ORIGEM (ADR-0010, backup v5): quem registrou. `tap` = você tocou; `track` e `confirmed` = o app (só a E4-4 grava assim).
+  origin: text("origin", { enum: ["tap", "track", "confirmed"] }).notNull().default("tap"),
+  uncertaintyS: integer("uncertainty_s"), // incerteza do registro automático (s); nulo para toque
 });
 
 /** Uma viagem sua: liga embarque e descida. */
@@ -256,6 +260,65 @@ export const ride = sqliteTable("ride", {
   alightingObservationId: text("alighting_observation_id"), // vazio até descer
   tripId: text("trip_id"), // dedução
   status: text("status", { enum: ["open", "closed", "dismissed"] }).notNull(),
+});
+
+// ─── Jornada (ADR-0010, E4-1) ───────────────────────────────────────────────────
+
+/** A Jornada em andamento ou concluída. Estado transitório: fica FORA do backup (ADR-0010 §2.2 e §2.4). */
+export const journey = sqliteTable("journey", {
+  ...common(),
+  state: text("state", { enum: ["planned", "walking_to_stop", "at_stop", "riding", "alighting", "walking_to_place", "done"] }).notNull(),
+  outcome: text("outcome", { enum: ["arrived", "gave_up", "expired", "replaced"] }), // só em `done`
+  patternId: text("pattern_id"),
+  boardPatternStopId: text("board_pattern_stop_id"),
+  alightPatternStopId: text("alight_pattern_stop_id"),
+  plannedAlightPatternStopId: text("planned_alight_pattern_stop_id"),
+  destinationName: text("destination_name"), // o lugar que a pessoa escreveu (D-550, ajuste 2); vazio na E4-1
+  destinationLat: real("destination_lat"),
+  destinationLon: real("destination_lon"),
+  enteredAt: integer("entered_at").notNull(),
+  leftOriginAt: integer("left_origin_at"),
+  stopArrivedAt: integer("stop_arrived_at"),
+  boardedAt: integer("boarded_at"),
+  boardProvisional: integer("board_provisional", { mode: "boolean" }).notNull().default(false),
+  alightedAt: integer("alighted_at"),
+  arrivedAt: integer("arrived_at"),
+  rideId: text("ride_id"),
+  prevJson: text("prev_json"), // a fotografia que o "Desfazer" repõe
+});
+
+/** O diário da máquina: cada mudança de estado. Diagnóstico e reprocessamento; fora do backup. */
+export const journeyEvent = sqliteTable("journey_event", {
+  ...common(), // como toda tabela do esquema; `selectLive` exige `deleted_at` em todas as tabelas de `tables`
+  journeyId: text("journey_id").notNull(),
+  at: integer("at").notNull(),
+  type: text("type").notNull(),
+  payloadJson: text("payload_json"),
+});
+
+/** Cada vez que você chega a um ponto e o que aconteceu (ideia 329). Fato seu: entra no backup v5. */
+export const stopVisit = sqliteTable("stop_visit", {
+  ...common(),
+  stopId: text("stop_id").notNull(),
+  patternStopId: text("pattern_stop_id"),
+  arrivedAt: integer("arrived_at").notNull(),
+  leftAt: integer("left_at"),
+  outcome: text("outcome", { enum: ["boarded", "missed", "gave_up", "unknown"] }).notNull(),
+  origin: text("origin", { enum: ["tap", "track", "confirmed"] }).notNull().default("tap"),
+  journeyId: text("journey_id"),
+});
+
+/** O palpite do modo sombra e a resposta da Revisão do dia (D-274). Entra no backup v5: a coordenação calibra com ele. */
+export const shadowGuess = sqliteTable("shadow_guess", {
+  ...common(),
+  transition: text("transition", { enum: ["leave", "reach_stop", "board", "approach", "alight", "arrive"] }).notNull(),
+  at: integer("at").notNull(),
+  patternStopId: text("pattern_stop_id"),
+  wouldBeState: text("would_be_state").notNull(),
+  evidenceJson: text("evidence_json"),
+  answer: text("answer", { enum: ["yes", "no", "other_stop"] }), // nulo até você responder
+  answeredAt: integer("answered_at"),
+  journeyId: text("journey_id"),
 });
 
 // ─── §4.6 Intenção (o que você quer) ─────────────────────────────────────────
@@ -340,7 +403,7 @@ export const setting = sqliteTable("setting", {
 export const tables = {
   network, dataset, stop, line, pattern, patternStop,
   dayType, holiday, dateOverride, season, timetable, trip, tripDayType, tripDate, patternStopDist, stopTime, frequency, frequencyDayType,
-  observation, ride,
+  observation, ride, journey, journeyEvent, stopVisit, shadowGuess,
   place, walkTime, route, option, setting,
   departureAlarm, alarmEvent,
 };

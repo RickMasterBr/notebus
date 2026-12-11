@@ -128,6 +128,7 @@ export {
   BACKUP_V2_COLUMNS,
   BACKUP_V3_COLUMNS,
   BACKUP_V4_COLUMNS,
+  BACKUP_V5_COLUMNS,
   OFFICIAL_EDIT_TABLES,
   backupFileName,
   backupReminder,
