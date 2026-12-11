@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   BACKUP_TABLES,
   BACKUP_V1_COLUMNS,
-  BACKUP_V2_COLUMNS,
+  BACKUP_V5_COLUMNS,
   type BackupInput,
   type BackupRow,
   backupFileName,
@@ -56,11 +56,11 @@ describe("arquivo: serialização legível e determinística (§5.2)", () => {
     const file = JSON.parse(text);
     expect(Object.keys(file)).toEqual(["format", "formatVersion", "schemaVersion", "appVersion", "exportedAt", "network", "datasets", "counts", "checksum", "tables"]);
     expect(file.format).toBe("notebus-backup");
-    expect(file.formatVersion).toBe(4);
+    expect(file.formatVersion).toBe(5);
     expect(file.exportedAt).toBe("2026-10-25T07:14:02Z");
     expect(file.checksum).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(file.tables.observation.map((o: BackupRow) => o.id)).toEqual(["0001", "0002"]);
-    expect(Object.keys(file.tables.observation[0])).toEqual(BACKUP_V1_COLUMNS.observation);
+    expect(Object.keys(file.tables.observation[0])).toEqual(BACKUP_V5_COLUMNS.observation);
     expect(file.counts.observation).toBe(2);
     expect(file.counts.place).toBe(1);
     expect(file.counts.official_edits).toBe(0);
@@ -270,6 +270,6 @@ describe("lembrete (D-088)", () => {
 
 describe("contrato", () => {
   it("todas as tabelas do arquivo têm as colunas comuns primeiro", () => {
-    for (const t of BACKUP_TABLES) expect(BACKUP_V2_COLUMNS[t].slice(0, 5)).toEqual(["id", "created_at", "updated_at", "deleted_at", "source"]);
+    for (const t of BACKUP_TABLES) expect(BACKUP_V5_COLUMNS[t].slice(0, 5)).toEqual(["id", "created_at", "updated_at", "deleted_at", "source"]);
   });
 });
