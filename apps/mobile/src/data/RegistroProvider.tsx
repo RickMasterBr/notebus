@@ -36,6 +36,7 @@ import { matchNetworkOf, passageRecords } from "./records";
 import { type AlightRow, type TripCardModel, boardingOf, buildTripCard } from "./rideView";
 import { clockText } from "./stopCard";
 import { useNowTick } from "./useNowTick";
+import { reconcileJourneys } from "./journeyFromRides";
 import { requestReschedule } from "../notifications/runtime";
 import { onPendingIntent, peekPendingIntent, takePendingIntent } from "../notifications/pendingIntent";
 import { openRecordSheet, sheetsAvailable } from "../sheets/SheetsContext";
@@ -161,17 +162,27 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
   }, [registro]);
 
   /** Depois de gravar o fato: mostra o que há, refaz a fila da dedução e mostra de novo. Nada disso bloqueia o toque. */
+  // A Jornada acompanha a viagem registrada (E4-1, D-552): uma rodada por vez, nunca derruba o registro.
+  const reconcile = useCallback(async () => {
+    try {
+      await registro.exclusive(() => reconcileJourneys(db, nowRef.current()));
+    } catch {
+      // a próxima rodada refaz
+    }
+  }, [registro, db]);
+
   const settle = useCallback(async () => {
     requestReschedule(); // o aviso usa o que você registrou (E-06 §3.2); não espera
     try {
       await reload();
       await registro.refreshDeductions(nowRef.current());
+      await reconcile();
       requestReschedule(); // a viagem casada agora é conhecida: o aviso dela sai da janela
       await reload();
     } catch {
       // O fato está salvo; a próxima abertura do app refaz a dedução.
     }
-  }, [registro, reload]);
+  }, [registro, reload, reconcile]);
 
   useEffect(() => {
     void reload();
@@ -188,9 +199,10 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
       } catch {
         // idem
       }
+      await reconcile();
       await reload();
     })();
-  }, [scheduleReady, registro, reload]);
+  }, [scheduleReady, registro, reload, reconcile]);
 
   // "Ajustar" da confirmação do embarque (E-06 §5.3): o registro foi gravado sem o app aberto; recarrega e só então abre a
   // folha (senão ela fecharia, por não achar o registro). O `goto` do toque no corpo é do bloco 3 e fica no intento.
@@ -208,11 +220,14 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
   const hasOpenRide = state.rides.some((r) => r.status === "open");
   const expire = useCallback(async () => {
     try {
-      if ((await registro.expire(nowRef.current())) > 0) await reload();
+      if ((await registro.expire(nowRef.current())) > 0) {
+        await reconcile();
+        await reload();
+      }
     } catch {
       // fecha na próxima
     }
-  }, [registro, reload]);
+  }, [registro, reload, reconcile]);
   // Tique do relógio (o `useNowTick` já existe) e volta do segundo plano.
   useEffect(() => {
     if (scheduleReady && hasOpenRide) void expire();
