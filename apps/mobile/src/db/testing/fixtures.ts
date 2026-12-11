@@ -75,5 +75,18 @@ const v6 = [
   `INSERT INTO pattern_stop_dist (id, created_at, updated_at, source, official_key, pattern_stop_id, dist_m) VALUES ('psd', ${c}, 'official', 'exemplo/X1/ida/pos-1/dist', 'ps-1', 0)`,
 ];
 
+/**
+ * Versão 7 (0006, ADR-0010): as linhas da v6 mais uma linha em cada tabela da Jornada. A observação `obs` já ganha
+ * `origin = 'tap'` e `uncertainty_s` nulo pela migração; aqui a incerteza dela vira 30 s, como num registro automático.
+ */
+const v7 = [
+  ...v6,
+  `UPDATE observation SET origin = 'track', uncertainty_s = 30 WHERE id = 'obs'`,
+  `INSERT INTO journey (id, created_at, updated_at, source, state, pattern_id, board_pattern_stop_id, destination_name, destination_lat, destination_lon, entered_at, board_provisional) VALUES ('jny', ${c}, 'user', 'at_stop', 'pat', 'ps-1', 'Casa Inventada', 39.7, -8.8, ${T}, 0)`,
+  `INSERT INTO journey_event (id, created_at, updated_at, source, journey_id, at, type) VALUES ('jny-ev', ${c}, 'user', 'jny', ${T}, 'enter')`,
+  `INSERT INTO stop_visit (id, created_at, updated_at, source, stop_id, pattern_stop_id, arrived_at, outcome, origin, journey_id) VALUES ('sv', ${c}, 'user', 'stop-a', 'ps-1', ${T}, 'boarded', 'tap', 'jny')`,
+  `INSERT INTO shadow_guess (id, created_at, updated_at, source, transition, at, pattern_stop_id, would_be_state, journey_id) VALUES ('sg', ${c}, 'user', 'reach_stop', ${T}, 'ps-1', 'at_stop', 'jny')`,
+];
+
 /** Fixture de cada versão, pelo número da versão (= quantas migrações reais rodaram). */
-export const fixtures: Record<number, readonly string[]> = { 1: v1, 2: v2, 3: v3, 4: v4, 5: v5, 6: v6 };
+export const fixtures: Record<number, readonly string[]> = { 1: v1, 2: v2, 3: v3, 4: v4, 5: v5, 6: v6, 7: v7 };

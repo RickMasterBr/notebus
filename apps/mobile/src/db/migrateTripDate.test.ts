@@ -24,7 +24,7 @@ function setup() {
 
 describe("migração 0004, trip_date", () => {
   it("é a quinta migração e só cria trip_date e seus índices únicos", () => {
-    expect(migrations).toHaveLength(6);
+    expect(migrations).toHaveLength(7);
     const statements = migrations[4]!.sql.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
     expect(statements.filter((s) => s.startsWith("CREATE TABLE"))).toHaveLength(1);
     expect(statements[0]).toMatch(/^CREATE TABLE `trip_date`/);
@@ -43,10 +43,10 @@ describe("migração 0004, trip_date", () => {
       holiday: conn.all("SELECT * FROM holiday ORDER BY id"),
     };
 
-    const result = await migrate(migrations);
+    const result = await migrate(migrations.slice(0, 5));
 
-    expect(result).toMatchObject({ status: "migrated", from: 4, to: 6 });
-    expect(await conn.userVersion()).toBe(6);
+    expect(result).toMatchObject({ status: "migrated", from: 4, to: 5 });
+    expect(await conn.userVersion()).toBe(5);
     expect(await backups.list()).toContain((result as { backupName: string }).backupName);
     expect(conn.all("SELECT * FROM trip_date")).toEqual([]);
     expect(conn.all("SELECT * FROM trip")).toEqual(before.trip);

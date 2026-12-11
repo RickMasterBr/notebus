@@ -24,7 +24,7 @@ function setup() {
 
 describe("migração 0005, pattern_stop_dist", () => {
   it("é a sexta migração e só cria pattern_stop_dist e seus índices únicos", () => {
-    expect(migrations).toHaveLength(6);
+    expect(migrations).toHaveLength(7);
     const statements = migrations[5]!.sql.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
     expect(statements.filter((s) => s.startsWith("CREATE TABLE"))).toHaveLength(1);
     expect(statements[0]).toMatch(/^CREATE TABLE `pattern_stop_dist`/);
@@ -44,7 +44,7 @@ describe("migração 0005, pattern_stop_dist", () => {
       trip_date: conn.all("SELECT * FROM trip_date ORDER BY id"),
     };
 
-    const result = await migrate(migrations);
+    const result = await migrate(migrations.slice(0, 6));
 
     expect(result).toMatchObject({ status: "migrated", from: 5, to: 6 });
     expect(await conn.userVersion()).toBe(6);

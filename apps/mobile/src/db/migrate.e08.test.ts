@@ -25,7 +25,7 @@ const columnsOf = (conn: NodeSqlite, table: string) => conn.all(`PRAGMA table_in
 
 describe("E-08: migração 0003, holiday.recurring", () => {
   it("é a quarta migração e só faz ALTER TABLE holiday ADD recurring", () => {
-    expect(migrations).toHaveLength(6);
+    expect(migrations).toHaveLength(7);
     const statements = migrations[3]!.sql.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
     expect(statements).toEqual(["ALTER TABLE `holiday` ADD `recurring` integer DEFAULT false NOT NULL;"]);
   });
@@ -37,10 +37,10 @@ describe("E-08: migração 0003, holiday.recurring", () => {
     expect(columnsOf(conn, "holiday")).not.toContain("recurring");
     expect(conn.all("SELECT id, scope, date FROM holiday")).toEqual([{ id: "hol", scope: "municipal", date: "2026-05-22" }]);
 
-    const result = await migrate(migrations);
+    const result = await migrate(migrations.slice(0, 4));
 
-    expect(result).toMatchObject({ status: "migrated", from: 3, to: 6 });
-    expect(await conn.userVersion()).toBe(6);
+    expect(result).toMatchObject({ status: "migrated", from: 3, to: 4 });
+    expect(await conn.userVersion()).toBe(4);
     expect(await backups.list()).toContain((result as { backupName: string }).backupName);
     expect(columnsOf(conn, "holiday")).toContain("recurring");
     expect(conn.all("SELECT id, scope, date, recurring FROM holiday")).toEqual([
