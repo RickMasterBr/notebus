@@ -163,3 +163,21 @@ export type {
   Sha256,
 } from "./backup";
 export { DECLARE_NIGHT_CUTOFF_MINUTES, declaredServiceMinute, passageChoices, planDeclaration, type DeclareInput, type DeclarePlan, type DeclareRefusal, type DeclareReplaces, type DeclareStep, type DeclareTrip, type PassageChoice } from "./declare";
+export { JOURNEY_CONFIG, newJourney, reduce as reduceJourney } from "./journey";
+export type {
+  AutoTransition,
+  BoardGates,
+  Ctx as JourneyCtx,
+  Destination as JourneyDestination,
+  Effect as JourneyEffect,
+  Journey,
+  JourneyConfig,
+  JourneyEvent,
+  JourneyOutcome,
+  JourneyState,
+  Source as JourneySource,
+  Step as JourneyStep,
+  StopRef,
+} from "./journey";
+export { readyToEnable, scoreShadow } from "./shadow";
+export type { ManualFact, ShadowGuess, ShadowScore } from "./shadow";
