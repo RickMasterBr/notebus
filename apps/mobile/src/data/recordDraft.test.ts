@@ -42,6 +42,8 @@ describe("recordDraft", () => {
     deviationMin: 1,
     matchRuleVersion: 1,
     reviewDismissedAt: null,
+    origin: "tap",
+    uncertaintyS: null,
     source: "user",
     gpsLat: null,
     gpsLon: null,
