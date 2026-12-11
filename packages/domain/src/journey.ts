@@ -49,6 +49,7 @@ export type JourneyEvent =
   | { type: "place_reached"; atMs: number; source: "geofence" | "fix" | "tap" }
   | { type: "missed_tap"; atMs: number }
   | { type: "gave_up_tap"; atMs: number }
+  | { type: "ride_expired"; atMs: number }           // a viagem aberta passou do fim (rideExpired, app): só vale a bordo ou descendo
   | { type: "undo"; atMs: number }
   | { type: "tick"; atMs: number };
 export type Effect =
@@ -187,6 +188,10 @@ export function reduce(j: Journey, e: JourneyEvent, ctx: Ctx): Step {
     }
     case "gave_up_tap":
       return end(j, "gave_up", e.atMs, j.state === "at_stop" ? [{ type: "close_stop_visit", outcome: "gave_up", atMs: e.atMs }] : []);
+    case "ride_expired":
+      // A viagem aberta venceu sem descida registrada. Fora de riding e alighting a viagem já fechou ou ainda não existe.
+      if (j.state !== "riding" && j.state !== "alighting") return stay(j);
+      return end(j, "expired", e.atMs, []);   // o buffer de passagens é assunto da E4-2; aqui nada vai ao caderno (R-02)
     case "undo":
       return j.prev ? { journey: { ...j.prev, enteredAtMs: e.atMs }, effects: [{ type: "void_last" }] } : stay(j);
     case "tick": {
