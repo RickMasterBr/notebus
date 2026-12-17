@@ -1,16 +1,14 @@
 import {
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import { t } from "../i18n";
-import { elevation, minTouch, radius, space, type, useTheme } from "../theme";
+import { elevation, radius, space, type, useTheme } from "../theme";
 import { ArrowRightGlyph } from "./Glyphs";
 import { LineBadge } from "./LineBadge";
 import { stackedAt } from "./componentRules";
-import { pressedStyle } from "./pressed";
 
 export interface TripLegCardAlight {
   time: string;
@@ -28,7 +26,6 @@ export interface TripLegCardProps {
   lineColor: string;
   directionLabel: string;
   durationText: string;
-  onChooseAlight: () => void;
   accessibilityLabel: string;
 }
 
@@ -40,7 +37,6 @@ export function TripLegCard({
   lineColor,
   directionLabel,
   durationText,
-  onChooseAlight,
   accessibilityLabel,
 }: TripLegCardProps) {
   const { colors } = useTheme();
@@ -51,16 +47,6 @@ export function TripLegCard({
     <View
       accessible
       accessibilityLabel={accessibilityLabel}
-      accessibilityActions={
-        !alight
-          ? [{ name: "chooseAlight", label: t("trip.choose_alight") }]
-          : undefined
-      }
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === "chooseAlight") {
-          onChooseAlight();
-        }
-      }}
       style={[
         styles.card,
         {
@@ -125,16 +111,15 @@ export function TripLegCard({
           </View>
         ) : (
           <View style={[styles.col, !isStacked && styles.colRight]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("trip.choose_alight")}
-              onPress={onChooseAlight}
-              style={({ pressed }) => [styles.chooseButton, pressedStyle(pressed)]}
+            <Text
+              style={[
+                type.caption,
+                { color: colors.textSecondary },
+                !isStacked && styles.textRight,
+              ]}
             >
-              <Text style={[type.bodyStrong, { color: colors.accent }]}>
-                {t("trip.choose_alight")}
-              </Text>
-            </Pressable>
+              {t("trip.choose.hint")}
+            </Text>
           </View>
         )}
       </View>
@@ -196,10 +181,6 @@ const styles = StyleSheet.create({
     transform: [{ rotate: "90deg" }],
     paddingHorizontal: 0,
     paddingVertical: space.xs,
-  },
-  chooseButton: {
-    minHeight: minTouch,
-    justifyContent: "center",
   },
   bottomRow: {
     flexDirection: "row",

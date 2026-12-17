@@ -39,7 +39,6 @@ import { useNowTick } from "../data/useNowTick";
 import { t } from "../i18n";
 import { minTouch, radius, space, type, useTheme } from "../theme";
 import { LineBadge } from "../ui/LineBadge";
-import { NoticeLine } from "../ui/NoticeCard";
 import { ScreenTopBar } from "../ui/ScreenTopBar";
 import { TripLegCard, type TripLegCardAlight } from "../ui/TripLegCard";
 import { TripProgress } from "../ui/TripProgress";
@@ -88,7 +87,6 @@ export function TripScreen({ id }: { id: number }) {
   const choice = useTripAlightChoice(card?.rideId ?? null);
 
   const [search, setSearch] = useState("");
-  const [choosing, setChoosing] = useState(false);
   const [doneText, setDoneText] = useState<string | null>(null);
   const [handleHeight, setHandleHeight] = useState(0);
 
@@ -249,32 +247,27 @@ export function TripScreen({ id }: { id: number }) {
     [card, now, alight, choice, rides, observations, close],
   );
 
+  const listRef = useRef<TripListRef>(null);
+  const scrolledToRef = useRef<number | null>(null);
+  const retriesRef = useRef(0);
+
   const handleStopPress = useCallback(
     (row: AlightRow) => {
-      if (choosing) {
-        choice.choose(row.position);
-        setChoosing(false);
-        return;
-      }
-      void handleAlightRow(row);
+      scrolledToRef.current = row.position;
+      choice.choose(row.position);
     },
-    [choosing, choice, handleAlightRow],
+    [choice],
   );
 
   const handleAlightHere = useCallback(() => {
-    if (choosing) return;
     const targetRow = rows.find((r) => r.position === highlightedPosition);
     if (targetRow) void handleAlightRow(targetRow);
-  }, [choosing, rows, highlightedPosition, handleAlightRow]);
+  }, [rows, highlightedPosition, handleAlightRow]);
 
   const initialScrollIndex = useMemo(
     () => highlightIndex(filteredRows, highlightedPosition),
     [filteredRows, highlightedPosition],
   );
-
-  const listRef = useRef<TripListRef>(null);
-  const scrolledToRef = useRef<number | null>(null);
-  const retriesRef = useRef(0);
 
   const scrollToHighlight = useCallback(() => {
     if (initialScrollIndex === undefined || scrolledToRef.current === highlightedPosition) return;
@@ -319,12 +312,6 @@ export function TripScreen({ id }: { id: number }) {
       `viagem destaque pos=${String(highlightedPosition)} linhas=${rows.length} idxInicial=${initialScrollIndex ?? "nenhum"}`,
     );
   }, [highlightedPosition, rows.length, initialScrollIndex]);
-
-  const secondBtnLabel = choosing
-    ? t("common.cancel")
-    : choice.position !== null
-      ? t("trip.change_alight")
-      : t("trip.choose_alight");
 
   const scrollAreaHeight = useScreenScrollAreaHeight(DETENTS.snapPoints, handleHeight);
 
@@ -435,7 +422,6 @@ export function TripScreen({ id }: { id: number }) {
                           lineColor={card.line?.color ?? colors.accent}
                           directionLabel={directionLabel}
                           durationText={durationText}
-                          onChooseAlight={() => setChoosing(true)}
                           accessibilityLabel={cardA11y}
                         />
                       ) : null}
@@ -454,7 +440,6 @@ export function TripScreen({ id }: { id: number }) {
                           />
                         </View>
                       ) : null}
-                      {choosing ? <NoticeLine text={t("trip.choose.hint")} /> : null}
                     </View>
                   }
                   renderItem={({ item, index: rowIndex }) => {
@@ -497,30 +482,15 @@ export function TripScreen({ id }: { id: number }) {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t("trip.alight_here")}
-                    disabled={choosing}
                     onPress={handleAlightHere}
                     style={({ pressed }) => [
                       styles.footerBtnPrimary,
                       { backgroundColor: colors.accent },
-                      choosing ? { opacity: 0.5 } : null,
-                      pressedStyle(pressed, choosing),
+                      pressedStyle(pressed),
                     ]}
                   >
                     <Text style={[type.bodyStrong, { color: colors.onAccent }]}>
                       {t("trip.alight_here")}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={secondBtnLabel}
-                    onPress={() => setChoosing((prev) => !prev)}
-                    style={({ pressed }) => [
-                      styles.footerBtnSecondary,
-                      pressedStyle(pressed),
-                    ]}
-                  >
-                    <Text style={[type.bodyStrong, { color: colors.accent }]}>
-                      {secondBtnLabel}
                     </Text>
                   </Pressable>
                 </View>
