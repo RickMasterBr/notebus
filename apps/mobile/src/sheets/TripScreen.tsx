@@ -21,9 +21,11 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNow } from "../data/NowProvider";
 import { useRegistro } from "../data/RegistroProvider";
 import { useSchedule } from "../data/ScheduleProvider";
 import { useStopIndex } from "../data/StopIndexProvider";
+import { useToast } from "../data/ToastProvider";
 import { realNow } from "../data/clock";
 import { buildAlightList } from "../data/alightList";
 import { alightRecordTime } from "../data/alightTime";
@@ -82,7 +84,9 @@ export function TripScreen({ id }: { id: number }) {
   const unmatched = card !== null && (card.unmatched || card.trip === null);
   const schedule = useSchedule();
   const index = useStopIndex();
+  const clock = useNow();
   const now = useNowTick();
+  const toast = useToast();
   const close = useCloseSheet();
   const choice = useTripAlightChoice(card?.rideId ?? null);
 
@@ -208,17 +212,18 @@ export function TripScreen({ id }: { id: number }) {
       if (!card?.trip || busyRef.current) return;
       busyRef.current = true;
       try {
-        const currentMin = serviceMinuteOn(card.trip.serviceDate, now);
+        const tapNow = clock();
+        const currentMin = serviceMinuteOn(card.trip.serviceDate, tapNow);
         const timeOpts = alightRecordTime({
           expectedMinute: row.minute,
           nowMinute: currentMin,
-          now,
+          now: tapNow,
         });
         const ok = await alight(card, row, timeOpts);
         if (ok) {
           const openRide = rides.find((r) => r.id === card.rideId);
           const boarding = openRide ? boardingOf(openRide, observations) : undefined;
-          const boardedAt = boarding?.observedAt ?? now;
+          const boardedAt = boarding?.observedAt ?? tapNow;
           const doneResult = tripDone({
             boardedAt,
             alightedAt: timeOpts.observedAt,
@@ -244,7 +249,7 @@ export function TripScreen({ id }: { id: number }) {
         busyRef.current = false;
       }
     },
-    [card, now, alight, choice, rides, observations, close],
+    [card, clock, alight, rides, observations, close],
   );
 
   const listRef = useRef<TripListRef>(null);
@@ -260,9 +265,13 @@ export function TripScreen({ id }: { id: number }) {
   );
 
   const handleAlightHere = useCallback(() => {
-    const targetRow = rows.find((r) => r.position === highlightedPosition);
-    if (targetRow) void handleAlightRow(targetRow);
-  }, [rows, highlightedPosition, handleAlightRow]);
+    const targetRow = rows.find((r) => r.position === choice.position);
+    if (targetRow) {
+      void handleAlightRow(targetRow);
+    } else {
+      toast.show({ title: t("trip.choose.hint") });
+    }
+  }, [rows, choice.position, handleAlightRow, toast]);
 
   const initialScrollIndex = useMemo(
     () => highlightIndex(filteredRows, highlightedPosition),
@@ -458,7 +467,7 @@ export function TripScreen({ id }: { id: number }) {
                         passLabel={passLabel}
                         externalId={extId}
                         lineColor={card?.line?.color ?? colors.accent}
-                        highlighted={item.position === highlightedPosition}
+                        highlighted={item.position === choice.position}
                         isFirst={rowIndex === 0}
                         isLast={rowIndex === filteredRows.length - 1}
                         accessibilityLabel={rowA11y}
