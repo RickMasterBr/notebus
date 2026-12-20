@@ -39,7 +39,7 @@ describe("tripScreenFixes (D-444, achado 10, achado 12)", () => {
     expect(screen).toContain("approximate={item.approximate}");
     expect(screen).toContain("passLabel={passLabel}");
     expect(screen).toContain("externalId={extId}");
-    expect(screen).toContain("highlighted={item.position === highlightedPosition}");
+    expect(screen).toContain("highlighted={item.position === choice.position}");
     expect(screen).toContain("accessibilityLabel={rowA11y}");
     expect(screen).toContain("onPress={() => handleStopPress(item)}");
   });

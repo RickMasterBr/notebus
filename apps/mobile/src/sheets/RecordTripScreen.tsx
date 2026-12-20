@@ -20,6 +20,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNow } from "../data/NowProvider";
 import { useRegistro } from "../data/RegistroProvider";
 import { useSchedule } from "../data/ScheduleProvider";
 import { useToast } from "../data/ToastProvider";
@@ -80,6 +81,7 @@ export function RecordTripScreen({
   const registro = useRegistro();
   const schedule = useSchedule();
   const toast = useToast();
+  const clock = useNow();
   const instant = useNowTick();
   const close = useCloseSheet();
 
@@ -147,11 +149,12 @@ export function RecordTripScreen({
   const handleChooseAlight = useCallback(
     async (row: AlightRow) => {
       if (!card?.trip || !ride) return;
-      const nowMinute = serviceMinuteOn(card.trip.serviceDate, instant);
+      const tapNow = clock();
+      const nowMinute = serviceMinuteOn(card.trip.serviceDate, tapNow);
       const { observedAt } = alightRecordTime({
         expectedMinute: row.minute,
         nowMinute,
-        now: instant,
+        now: tapNow,
       });
 
       const result = await registro.alightLater({
@@ -160,7 +163,7 @@ export function RecordTripScreen({
         patternId: card.trip.patternId,
         position: row.position,
         observedAt,
-        at: instant,
+        at: tapNow,
       });
 
       if (result.ok) {
@@ -187,7 +190,7 @@ export function RecordTripScreen({
         });
       }
     },
-    [card, ride, instant, registro, toast],
+    [card, ride, clock, registro, toast],
   );
 
   const handleDismissNoAlight = useCallback(async () => {

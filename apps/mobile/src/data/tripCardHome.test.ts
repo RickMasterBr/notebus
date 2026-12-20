@@ -62,21 +62,15 @@ describe("tripCardHome: o cartão do Início fala a língua da Tela de viagem (D
     expect(home).toEqual({ etaText: null, nextLine: null, alightRow: null });
   });
 
-  it("o alightRow é a linha destacada da lista de descidas em dois instantes", async () => {
+  it("sem descida escolhida, o alightRow é null em dois instantes", async () => {
     const { data } = await fixture();
     const card = buildTripCard("r", boarding("A", "1", "08:12", "30"), data, matchNetworkOf(data), [], lisbon(THURSDAY, "08:13"))!;
 
-    const checks = [
-      { time: "08:46", expected: 5 },
-      { time: "08:59", expected: 6 },
-    ];
-    for (const { time, expected } of checks) {
+    for (const time of ["08:46", "08:59"]) {
       const instant = lisbon(THURSDAY, time);
-      const list = buildAlightList(card, data, instant, null);
       const home = tripCardHome({ card, data, chosenPosition: null, now: instant });
 
-      expect(home.alightRow).toEqual(list.rows.find((r) => r.position === list.highlightedPosition));
-      expect(home.alightRow?.position).toBe(expected);
+      expect(home.alightRow).toBeNull();
     }
   });
 

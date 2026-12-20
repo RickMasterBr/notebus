@@ -436,15 +436,18 @@ export function HomeSheet() {
                   summary={home ? { etaText: home.etaText, nextLine: home.nextLine } : undefined}
                   onAlight={() => {
                     if (tripCard && home?.alightRow && tripCard.trip) {
+                      const tapNow = now();
                       void alight(
                         tripCard,
                         home.alightRow,
                         alightRecordTime({
                           expectedMinute: home.alightRow.minute,
-                          nowMinute: serviceMinuteOn(tripCard.trip.serviceDate, instant),
-                          now: instant,
+                          nowMinute: serviceMinuteOn(tripCard.trip.serviceDate, tapNow),
+                          now: tapNow,
                         }),
                       );
+                    } else {
+                      dispatch({ type: "push", sheet: { kind: "trip" } });
                     }
                   }}
                   onNotBoarded={() => notBoarded(tripCard)}

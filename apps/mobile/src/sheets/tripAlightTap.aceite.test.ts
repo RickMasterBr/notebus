@@ -16,7 +16,7 @@ describe("aceite: o toque na paragem só escolhe a descida (D-557)", () => {
 
   it("Desci aqui regista a paragem destacada, sem modo escolher", () => {
     const screen = read("sheets/TripScreen.tsx");
-    expect(screen).toContain("rows.find((r) => r.position === highlightedPosition)");
+    expect(screen).toContain("rows.find((r) => r.position === choice.position)");
     expect(screen).toContain("onPress={handleAlightHere}");
     expect(screen).not.toContain("setChoosing");
     expect(screen).not.toContain("trip.change_alight");

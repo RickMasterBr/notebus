@@ -1,6 +1,6 @@
 /**
- * O que o cartão "Em viagem" do Início mostra (D-413, D-393, ideia 238): a hora à direita só com a descida escolhida;
- * sem ela, a próxima paragem; e a linha que o "Desci aqui" grava (a destacada da lista de descidas).
+ * O que o cartão "Em viagem" do Início mostra (D-413, D-393, D-558, ideia 238): a hora à direita só com a descida escolhida;
+ * sem ela, a próxima paragem; e a linha que o "Desci aqui" grava (só a descida escolhida, nunca a sugerida).
  * Função pura: sem relógio, sem banco, sem estado do aparelho.
  */
 import { t } from "../i18n";
@@ -14,7 +14,7 @@ export interface TripCardHome {
   etaText: string | null;
   /** "Próxima: Campus" da paragem mais provável; `null` com a descida escolhida. */
   nextLine: string | null;
-  /** A linha que o "Desci aqui" grava: a destacada da lista de descidas; `null` sem viagem. */
+  /** A linha que o "Desci aqui" grava: a da descida escolhida; `null` sem escolha ou sem viagem. */
   alightRow: AlightRow | null;
 }
 
@@ -32,11 +32,11 @@ export function tripCardHome(input: {
   const nextLine =
     summary?.kind === "next" ? t("trip.next_stop", { stop_name: summary.row.name }) : null;
 
-  const { rows, highlightedPosition } = buildAlightList(card, data, now, chosenPosition);
+  const { rows } = buildAlightList(card, data, now, chosenPosition);
   const alightRow =
-    highlightedPosition === null
+    chosenPosition === null
       ? null
-      : (rows.find((r) => r.position === highlightedPosition) ?? null);
+      : (rows.find((r) => r.position === chosenPosition) ?? null);
 
   return { etaText, nextLine, alightRow };
 }
