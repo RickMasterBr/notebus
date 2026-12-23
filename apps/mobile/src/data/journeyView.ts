@@ -136,10 +136,10 @@ export function arrivalAtStop(journey: JourneyNow): number {
 }
 
 export function journeyMoment(journey: JourneyNow | null, now: number, ctx: { openRide: boolean; nextIsAlight: boolean }): JourneyMoment | null {
-  const riding: JourneyMoment = ctx.nextIsAlight ? "alighting" : "riding";
-  if (ctx.openRide) return riding;
+  if (ctx.openRide) return ctx.nextIsAlight ? "alighting" : "riding";
   if (!journey) return null;
-  if (journey.state === "riding" || journey.state === "alighting") return riding;
+  // A bordo só com viagem aberta: uma descida não identificada deixa o estado gravado preso.
+  if (journey.state === "riding" || journey.state === "alighting") return null;
   if (journey.state === "walking_to_place") return "to_place";
   if (journey.state === "done") {
     const shown = journey.outcome === "arrived" && journey.arrivedAt !== null && minuteOf(now) - minuteOf(journey.arrivedAt) < DONE_VISIBLE_MIN;
@@ -163,7 +163,8 @@ const count = (n: number, one: "journey.phrase.passes_one" | "journey.phrase.lat
 
 function view(part: Omit<JourneyCardView, "a11y" | "fullOnly" | "ruler" | "summary"> & Partial<Pick<JourneyCardView, "fullOnly" | "ruler" | "summary">>): JourneyCardView {
   const full: Omit<JourneyCardView, "a11y"> = { fullOnly: [], ruler: null, summary: null, ...part };
-  const spoken = [full.title, full.big, ...full.lines, full.summary?.a11y ?? null, full.ruler?.a11y ?? null]
+  // Com o resumo, as linhas do cartão são o total e a tabela, que o resumo já fala.
+  const spoken = [full.title, full.big, ...(full.summary ? [] : full.lines), full.summary?.a11y ?? null, full.ruler?.a11y ?? null]
     .filter((s): s is string => s !== null && s !== "")
     .map((s) => s.replace(/~/g, "").replace(/\.$/, ""));
   return { ...full, a11y: spoken.join(". ") };

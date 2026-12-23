@@ -27,19 +27,14 @@ import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View, useWi
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBackup } from "../data/BackupProvider";
-import { alightRecordTime } from "../data/alightTime";
 import { realNow } from "../data/clock";
 import { useNow } from "../data/NowProvider";
 import { useOfflineMap } from "../data/OfflineMapProvider";
 import { usePlaces } from "../data/PlacesProvider";
 import { useRecentStops } from "../data/RecentStopsProvider";
 import { useRegistro } from "../data/RegistroProvider";
-import { serviceMinuteOn } from "../data/rideView";
 import { useSchedule } from "../data/ScheduleProvider";
 import { useStopIndex } from "../data/StopIndexProvider";
-import { tripCardHome } from "../data/tripCardHome";
-import { useTripAlightChoice } from "../data/tripAlightChoice";
-import { useNowTick } from "../data/useNowTick";
 import { openGotoOrNewOption } from "../data/gotoNavigation";
 import { homeCardsPlan } from "../data/homeCards";
 import { homeGuide } from "../data/homeGuide";
@@ -61,6 +56,7 @@ import { OfflineMapCard } from "../ui/OfflineMapCard";
 import { REGISTER_BUTTON_HEIGHT, RegisterButton } from "../ui/RegisterButton";
 import { SearchPill } from "../ui/SearchPill";
 import { BackupReminderCard, TripCard } from "../ui/TripCard";
+import { AlightChoiceModal } from "./AlightChoiceModal";
 import { HiddenBelowSpacer } from "./HiddenBelowSpacer";
 import { HomeGuideCard } from "./HomeGuideCard";
 import { NearbyStops } from "./NearbyStops";
@@ -98,16 +94,14 @@ export function HomeSheet() {
   const recent = useRecentStops();
   const places = usePlaces();
   const listReady = stops.status !== "loading" && schedule.status !== "loading" && recent.status !== "loading";
-  const { tripCard, notBoarded, dismiss, alight, observations } = useRegistro();
-  // D-413: o cartão do Início fala a mesma língua da Tela de viagem (a escolha da descida e o instante do minuto).
-  const choice = useTripAlightChoice(tripCard?.rideId ?? null);
-  const instant = useNowTick();
-  const data = schedule.status === "ready" ? schedule.data : null;
-  const home = tripCard && data ? tripCardHome({ card: tripCard, data, chosenPosition: choice.position, now: instant }) : null;
+  const { tripCard: openTrip, notBoarded, dismiss, observations } = useRegistro();
   const pendingInfo = useMemo(() => homePendingInfo(observations), [observations]);
-  // O "Vou neste" (D-564): frase e cartão no bloco fixo; o lembrete, o mapa sem internet e a saudação esperam ela acabar.
+  // A Jornada (D-564 a D-571): frase e cartão no bloco fixo; o lembrete, o mapa sem internet e a saudação esperam ela acabar.
   const journey = useHomeJourney();
   const inJourney = journey.card !== null;
+  // O cartão "Em viagem" de sempre fica só para a viagem fora da tabela (Q-88).
+  const tripCard = inJourney ? null : openTrip;
+  const openTripScreen = () => dispatch({ type: "push", sheet: { kind: "trip" } });
   const backup = useBackup();
   const reminder = backup.reminder.show && !inJourney
     ? backup.reminder.daysSince === null
@@ -465,31 +459,22 @@ export function HomeSheet() {
               }} style={styles.card}>
               {journey.card?.phrase ? <JourneyPhrase text={journey.card.phrase} /> : null}
               {journey.card ? (
-                <JourneyCard card={journey.card} lineCode={journey.lineCode} lineColor={journey.lineColor} onButton={journey.onButton} />
+                <JourneyCard
+                  card={journey.card}
+                  lineCode={journey.lineCode}
+                  lineColor={journey.lineColor}
+                  stops={journey.trip?.stops}
+                  onButton={journey.onButton}
+                  onOpen={openTripScreen}
+                />
               ) : null}
               {tripCard ? (
                 <TripCard
                   card={tripCard}
-                  summary={home ? { etaText: home.etaText, nextLine: home.nextLine } : undefined}
-                  onAlight={() => {
-                    if (tripCard && home?.alightRow && tripCard.trip) {
-                      const tapNow = now();
-                      void alight(
-                        tripCard,
-                        home.alightRow,
-                        alightRecordTime({
-                          expectedMinute: home.alightRow.minute,
-                          nowMinute: serviceMinuteOn(tripCard.trip.serviceDate, tapNow),
-                          now: tapNow,
-                        }),
-                      );
-                    } else {
-                      dispatch({ type: "push", sheet: { kind: "trip" } });
-                    }
-                  }}
+                  onAlight={openTripScreen}
                   onNotBoarded={() => notBoarded(tripCard)}
                   onDismiss={() => dismiss(tripCard)}
-                  onOpenList={() => dispatch({ type: "push", sheet: { kind: "trip" } })}
+                  onOpenList={openTripScreen}
                 />
               ) : null}
               {reminder ? <BackupReminderCard text={reminder} onExport={backup.exportNow} onSnooze={backup.snooze} /> : null}
@@ -722,6 +707,7 @@ export function HomeSheet() {
           </View>
         </View>
       </BottomSheet>
+      <AlightChoiceModal {...journey.drawer} />
       {/* Botão flutuante (4.1 §4): acima do topo da folha, canto de baixo à direita, em qualquer detent. Depois da folha na
           ordem de desenho, para ficar por cima do fundo transparente do médio e do grande (D-145). */}
       {ax.register === "floating" ? (

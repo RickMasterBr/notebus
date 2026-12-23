@@ -34,13 +34,13 @@ const TELAS_ROLAGEM = [
   "sheets/OptionSheet.tsx",
   "sheets/RecordTripScreen.tsx",
   "sheets/LineEditSheet.tsx",
+  "sheets/TripScreen.tsx",
 ] as const;
 
 const TELAS_LISTA = [
   "sheets/NetworkSheet.tsx",
   "sheets/PendingAllScreen.tsx",
   "sheets/RecordsScreen.tsx",
-  "sheets/TripScreen.tsx",
 ] as const;
 
 describe("screenBottom wiring (v1-e4-d2, D-506)", () => {

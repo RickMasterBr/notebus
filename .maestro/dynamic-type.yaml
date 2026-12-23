@@ -98,13 +98,13 @@ appId: com.rickmasterbr.notebus
 - waitForAnimationToEnd:
     timeout: 5000
 
-# 7. Tela de viagem (só se houver o cartão "Em viagem" visível)
+# 7. Tela de viagem (só se houver o cartão "A bordo" visível)
 - runFlow:
     when:
-      visible: "Em viagem.*"
+      visible: ".*A bordo.*"
     commands:
       - tapOn:
-          text: "Em viagem.*"
+          text: ".*A bordo.*"
       - waitForAnimationToEnd:
           timeout: 5000
       - takeScreenshot: "07-viagem"

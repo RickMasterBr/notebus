@@ -30,18 +30,18 @@ describe("tripScreenFixes (D-444, achado 10, achado 12)", () => {
     expect(row).not.toContain("borderWidth: 1.5");
   });
 
-  it("C2: TripScreen.tsx desenha cada paragem com TripStopRow no lugar de RouteStopRow", () => {
-    const screen = read("sheets/TripScreen.tsx");
+  it("C2: a gaveta Descer em desenha cada paragem com TripStopRow no lugar de RouteStopRow", () => {
+    const screen = read("sheets/AlightChoiceModal.tsx");
 
     expect(screen).toContain("<TripStopRow");
     expect(screen).not.toContain("<RouteStopRow");
     expect(screen).not.toContain("routeStopVariant");
-    expect(screen).toContain("approximate={item.approximate}");
+    expect(screen).toContain("approximate={row.approximate}");
     expect(screen).toContain("passLabel={passLabel}");
     expect(screen).toContain("externalId={extId}");
-    expect(screen).toContain("highlighted={item.position === choice.position}");
-    expect(screen).toContain("accessibilityLabel={rowA11y}");
-    expect(screen).toContain("onPress={() => handleStopPress(item)}");
+    expect(screen).toContain("highlighted={row.position === position}");
+    expect(screen).toContain("accessibilityLabel={[row.name, passLabel, row.time, extId,");
+    expect(screen).toContain("onPress={() => choose(row.position)}");
   });
 
   it("C3: TripStopRow empilha a hora sobre o nome ao lado da bolinha com fontScale >= STACK_FONT_SCALE", () => {
@@ -61,14 +61,15 @@ describe("tripScreenFixes (D-444, achado 10, achado 12)", () => {
     expect(screen).toContain("onBack={onClose ?? close}");
   });
 
-  it("C5: handleAlightRow não chama choice.choose(null) e mantém o resto do fluxo e o modo escolher", () => {
+  it("C5: descer não limpa a descida escolhida e mantém o resto do fluxo", () => {
     const screen = read("sheets/TripScreen.tsx");
+    const alight = read("sheets/useAlightHere.ts");
 
-    expect(screen).not.toContain("choice.choose(null)");
-    expect(screen).toContain("choice.choose(row.position)");
+    expect(alight).not.toMatch(/choose\(/);
+    expect(read("sheets/AlightChoiceModal.tsx")).toContain("choose(row.position)");
     expect(screen).toContain("setDoneText(text)");
     expect(screen).toContain("Haptics.notificationAsync");
     expect(screen).toContain("setTimeout(");
-    expect(screen).toContain("busyRef");
+    expect(alight).toContain("realNow() < blockedUntil.current");
   });
 });

@@ -3,7 +3,10 @@
  * não vale o segundo toque de um toque duplo, nem o que cai logo depois de o cartão mudar, por mais que a gravação demore.
  * Uma só para o Início e para a tela cheia (`cardGuard`). A hora vem de quem chama.
  */
-export const TAP_GUARD_MS = 800;
+import type { JourneyStopsView } from "./journeyStops";
+import type { JourneyCardView } from "./journeyView";
+
+export const TAP_GUARD_MS = 500; // provisório: o aparelho decide
 
 export interface TapGuard {
   /** O cartão mudou debaixo do dedo: os toques seguintes esperam. */
@@ -33,3 +36,13 @@ export function createTapGuard(): TapGuard {
 }
 
 export const cardGuard = createTapGuard();
+
+/**
+ * O que há em cada lugar do cartão, na ordem em que se desenha: enquanto não muda, nenhum botão trocou de função debaixo do dedo e
+ * a espera não recomeça ("No ponto" que vira "atrasado", a hora de chegada que anda). Na tela cheia uma linha de paragens que
+ * some faz os botões subirem: por isso `rows` entra.
+ */
+export function buttonPlaces(card: Pick<JourneyCardView, "buttons">, rows: JourneyStopsView["collapsed"] | null): string {
+  const drawn = [...card.buttons.filter((b) => b.primary), ...card.buttons.filter((b) => !b.primary)];
+  return [...(rows ?? []).map((r) => r.kind), ...drawn.map((b) => b.id)].join(" ");
+}

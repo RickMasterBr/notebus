@@ -4,14 +4,20 @@
  */
 import { formatServiceMinute, lisbonWallClock } from "@notebus/domain";
 import type { BoardChoice } from "./boardChoices";
-import { type JourneyCardView, type JourneyMoment, type JourneyNow, type JourneyPlan, journeyCard } from "./journeyView";
+import { type JourneyCardView, type JourneyMoment, type JourneyNow, type JourneyPlan, type JourneyViewInput, journeyCard } from "./journeyView";
 
-/** Os momentos com cartão novo no Início. O `v1-e4-12` acrescenta os de bordo; o `v1-e4-13`, "a pé" e "concluída". */
-export const HOME_MOMENTS: readonly JourneyMoment[] = ["planned", "walking", "at_stop", "late", "overdue"];
+/** Os momentos com cartão novo, no Início e na tela cheia. O `v1-e4-13` acrescenta "a pé" e "concluída". */
+export const HOME_MOMENTS: readonly JourneyMoment[] = ["planned", "walking", "at_stop", "late", "overdue", "riding", "alighting"];
 
-/** O cartão da Jornada no Início; `null` = o Início fica como sempre. Com viagem aberta, quem aparece é o cartão da viagem. */
-export function homeJourneyCard(input: { journey: JourneyNow | null; now: number; openRide: boolean }): JourneyCardView | null {
-  const card = journeyCard({ ...input, ride: null, alightName: null, tableDiffMin: null });
+/**
+ * O cartão da Jornada, no Início e na tela cheia; `null` = nenhum. "A bordo" exige a viagem aberta no registro
+ * (`journeyMoment`) e as paragens dela (`ride`, de `tripRide`).
+ * Viagem aberta sem paragens conhecidas é a "fora da tabela": quem aparece é o `TripCard`.
+ */
+export function homeJourneyCard(input: { journey: JourneyNow | null; now: number; openRide: boolean; ride?: JourneyViewInput["ride"] }): JourneyCardView | null {
+  const ride = input.ride ?? null;
+  if (input.openRide && ride === null) return null;
+  const card = journeyCard({ journey: input.journey, now: input.now, openRide: input.openRide, ride, alightName: null, tableDiffMin: null });
   return card !== null && HOME_MOMENTS.includes(card.moment) ? card : null;
 }
 

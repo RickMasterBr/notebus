@@ -18,6 +18,7 @@ const read = (rel: string) =>
 
 const records = read("sheets/RecordsScreen.tsx");
 const trip = read("sheets/TripScreen.tsx");
+const drawer = read("sheets/AlightChoiceModal.tsx");
 const map = read("screens/MapBackdrop.tsx");
 
 describe("RecordsScreen registra layout, conteúdo e rolagem só com DIAG_SCROLL (C1, C4)", () => {
@@ -38,27 +39,27 @@ describe("RecordsScreen registra layout, conteúdo e rolagem só com DIAG_SCROLL
   });
 });
 
-describe("TripScreen registra destaque, falha do scrollToIndex, layout e conteúdo só com DIAG_SCROLL (C2, C4)", () => {
-  it("contém o import e os quatro textos de diagnóstico", () => {
-    expect(trip).toContain('import { DIAG_SCROLL, recordDiagEvent } from "./diagScroll";');
-    expect(trip).toContain("viagem destaque pos=");
-    expect(trip).toContain("viagem scrollToIndex falhou index=");
-    expect(trip).toContain("viagem lista layout h=");
-    expect(trip).toContain("viagem lista conteudo h=");
+describe("a gaveta Descer em, que ficou com a lista da TripScreen, registra onde abriu só com DIAG_SCROLL (C2, C4, D-576)", () => {
+  it("contém o import e o texto de diagnóstico, com a posição e o número de linhas", () => {
+    expect(drawer).toContain('import { DIAG_SCROLL, recordDiagEvent } from "./diagScroll";');
+    expect(drawer).toContain("descer em abriu y=");
+    expect(drawer).toContain("${Math.round(rowY.current)}");
+    expect(drawer).toContain("linhas=${rows.length}");
+    expect(drawer.match(/recordDiagEvent\(/g)).toHaveLength(1);
   });
 
-  it("guarda o efeito do destaque com if (!DIAG_SCROLL) return;", () => {
-    const linha = trip.indexOf("viagem destaque pos=");
-    const inicio = trip.lastIndexOf("useEffect(", linha);
+  it("guarda o registro com if (DIAG_SCROLL), depois de rolar", () => {
+    const linha = drawer.indexOf("descer em abriu y=");
+    const inicio = drawer.lastIndexOf("scrollTo({", linha);
     expect(linha).toBeGreaterThan(-1);
     expect(inicio).toBeGreaterThan(-1);
-    expect(trip.slice(inicio, linha)).toContain("if (!DIAG_SCROLL) return;");
+    expect(drawer.slice(inicio, linha)).toContain("if (DIAG_SCROLL) recordDiagEvent(");
   });
 
-  it("liga onScrollToIndexFailed ao handler com nova tentativa e registra a falha só com DIAG_SCROLL (DF-05)", () => {
-    expect(trip).toContain("onScrollToIndexFailed={handleScrollToIndexFailed}");
-    expect(trip).toContain("if (DIAG_SCROLL) { recordDiagEvent(`viagem scrollToIndex falhou index=");
-    expect(trip).not.toContain("initialScrollIndex={initialScrollIndex}");
+  it("a TripScreen não tem mais lista de paragens nem rolagem para o destaque (D-576)", () => {
+    expect(trip).not.toContain("FlatList");
+    expect(trip).not.toContain("scrollToIndex");
+    expect(trip).not.toContain("initialScrollIndex");
   });
 });
 

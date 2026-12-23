@@ -16,17 +16,20 @@ describe("tripScreenWiring (D-392, D-393)", () => {
     expect(code).toMatch(/case\s+"trip":\s*return\s*<TripScreen/);
   });
 
-  it("TripScreen.tsx chama as 7 funções do contrato e usa ScreenTopBar sem variant='modal'", () => {
+  it("a tela cheia e os hooks dela chamam as funções da viagem e usam ScreenTopBar sem variant='modal'", () => {
     const tripScreenPath = join(SHEETS_DIR, "TripScreen.tsx");
     const code = readFileSync(tripScreenPath, "utf-8");
+    const hook = readFileSync(join(SHEETS_DIR, "useHomeJourney.ts"), "utf-8");
+    const alight = readFileSync(join(SHEETS_DIR, "useAlightHere.ts"), "utf-8");
+    const ride = readFileSync(join(MOBILE_SRC, "data", "tripRide.ts"), "utf-8");
 
-    expect(code).toContain("buildAlightList(");
-    expect(code).toContain("tripSummary(");
-    expect(code).toContain("tripHeader(");
-    expect(code).toContain("tripDone(");
-    expect(code).toContain("tripProgress(");
-    expect(code).toContain("alightRecordTime(");
-    expect(code).toContain("useTripAlightChoice(");
+    expect(code).toContain("useHomeJourney(");
+    expect(code).toContain("journeyFullRuler(");
+    expect(ride).toContain("buildAlightList(");
+    expect(ride).toContain("journeyStops(");
+    expect(alight).toContain("tripDone(");
+    expect(alight).toContain("alightRecordTime(");
+    expect(hook).toContain("useTripAlightChoice(");
     expect(code).toMatch(/<ScreenTopBar/);
     expect(code).not.toMatch(/ScreenTopBar[\s\S]*?variant="modal"/);
   });
