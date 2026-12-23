@@ -13,7 +13,7 @@ import { createContext, useContext } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { Easing, FadeIn, FadeOut, runOnJS, withTiming } from "react-native-reanimated";
-import type { TripPillView } from "../data/tripPillView";
+import type { PillView } from "../data/journeyPillView";
 import { t } from "../i18n";
 import { useReduceMotion } from "../sheets/useReduceMotion";
 import { elevation, minTouch, motion, radius, space, type, useTheme } from "../theme";
@@ -59,7 +59,7 @@ export function TripPill({
   onPress,
   onDrag,
 }: {
-  view: TripPillView;
+  view: PillView;
   onPress: () => void;
   onDrag: (translationX: number) => void;
 }) {
@@ -78,12 +78,13 @@ export function TripPill({
       runOnJS(onDrag)(event.translationX);
     });
 
-  const hint = t("trip_pill.a11y.hint");
+  // "Abre a viagem" só quando é isso que o toque faz.
+  const hint = view.target === "home" ? undefined : t("trip_pill.a11y.hint");
   const label = (
     <>
       {view.line ? <LineBadge code={view.line.code} color={view.line.color} /> : null}
       <View style={styles.titles}>
-        <Text numberOfLines={1} style={[type.bodyStrong, { color: colors.text }]}>
+        <Text numberOfLines={view.wrap ? (stacked ? 3 : 2) : 1} style={[type.bodyStrong, { color: colors.text }]}>
           {view.line1}
         </Text>
         {view.line2 ? (

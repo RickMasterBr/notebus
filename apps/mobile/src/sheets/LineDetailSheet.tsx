@@ -26,6 +26,7 @@ import { Chip } from "../ui/Chip";
 import { LineBadge } from "../ui/LineBadge";
 import { Skeleton } from "../ui/Skeleton";
 import { PILL_BUBBLE } from "../ui/TripPill";
+import { hasPlannedJourney } from "../data/journeyPillView";
 import { HiddenBelowSpacer } from "./HiddenBelowSpacer";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
@@ -66,7 +67,8 @@ export function LineDetailSheet({ id, lineId }: { id: number; lineId: string }) 
   const now = useNow();
   const db = getSharedDb();
   // A bolinha da viagem flutua sobre o canto desta folha: o fim da lista passa por cima dela.
-  const pillInset = useRegistro().tripCard ? PILL_BUBBLE + space.sm : 0;
+  const { tripCard, journey } = useRegistro();
+  const pillInset = tripCard || hasPlannedJourney(journey) ? PILL_BUBBLE + space.sm : 0;
 
   const [detent, setDetent] = useState<Detent>(1);
   const [handleHeight, setHandleHeight] = useState(0);

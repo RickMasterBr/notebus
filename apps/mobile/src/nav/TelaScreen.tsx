@@ -1,4 +1,5 @@
 /** A rota `tela` do native stack: desenha a entrada pedida com o mesmo conteúdo da folha. */
+import { StackActions } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
@@ -6,9 +7,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRegistro } from "../data/RegistroProvider";
 import { useSchedule } from "../data/ScheduleProvider";
 import { buildAlightList } from "../data/alightList";
+import { journeyPillView, type PillView } from "../data/journeyPillView";
+import { journeyStops } from "../data/journeyStops";
 import { serviceMinuteOn } from "../data/rideView";
 import { useTripAlightChoice } from "../data/tripAlightChoice";
-import { type TripPillView, pillDragOutcome, tripPillView } from "../data/tripPillView";
+import { pillDragOutcome, tripPillView } from "../data/tripPillView";
 import { tripProgress } from "../data/tripProgress";
 import { tripSummary } from "../data/tripSummary";
 import { useNowTick } from "../data/useNowTick";
@@ -18,22 +21,23 @@ import { StackedSheetContent } from "../sheets/SheetHost";
 import { CloseSheetProvider } from "../sheets/StackedSheet";
 import { type SheetKind, activeSheet } from "../sheets/stack";
 import { useKeyboardHeight } from "../sheets/useKeyboardHeight";
-import { space } from "../theme";
+import { lineColors, space, useTheme } from "../theme";
 import { TripPill, TripPillInsetContext } from "../ui/TripPill";
 import { ScreenContext } from "./ScreenContext";
-import { type RootParamList, getScreenEntry } from "./screenEntries";
+import { type RootParamList, getScreenEntry, navigationRef } from "./screenEntries";
 
 /** A pílula fica 12 pt acima da área segura de baixo. */
 const PILL_BOTTOM = 12;
 
 /** O que a pílula mostra e faz, igual na rota `tela` e sob a gaveta Linha. `kind` nulo: não há onde a mostrar. */
 function useTripPill(kind: SheetKind | null, sheetOpen: boolean) {
-  const { tripCard } = useRegistro();
+  const { tripCard, journey, rides } = useRegistro();
+  const { colors } = useTheme();
   const schedule = useSchedule();
   const choice = useTripAlightChoice(tripCard?.rideId ?? null);
   const now = useNowTick();
   const keyboardOpen = useKeyboardHeight() > 0;
-  const { dispatch } = useSheets();
+  const { sheetState, dispatch, collapseHome } = useSheets();
   const [userCollapsed, setUserCollapsed] = useState(false);
 
   const data = schedule.status === "ready" ? schedule.data : null;
@@ -43,19 +47,20 @@ function useTripPill(kind: SheetKind | null, sheetOpen: boolean) {
     return tripSummary(tripCard, data, choice.position, now);
   }, [tripCard, data, choice.position, now]);
 
-  // A fração da viagem já feita, pelas mesmas linhas e a mesma hora que a Tela de viagem usa (D-392).
-  const progress = useMemo(() => {
-    if (!tripCard?.trip || !data) return null;
+  // A fração da viagem já feita, pelas mesmas linhas e a mesma hora que a Tela de viagem usa (D-392). Com o "Vou neste",
+  // as mesmas linhas dão as paragens da Jornada (a descida e se ela é a próxima).
+  const { progress, stops } = useMemo(() => {
+    if (!tripCard?.trip || !data) return { progress: null, stops: null };
     const { rows } = buildAlightList(tripCard, data, now, choice.position);
-    return tripProgress(
-      rows,
-      tripCard.trip.boardPosition,
-      choice.position,
-      serviceMinuteOn(tripCard.trip.serviceDate, now),
-    );
+    const nowMinute = serviceMinuteOn(tripCard.trip.serviceDate, now);
+    const board = { position: tripCard.trip.boardPosition, name: "", time: "" };
+    return {
+      progress: tripProgress(rows, tripCard.trip.boardPosition, choice.position, nowMinute),
+      stops: journeyStops({ rows, board, chosenPosition: choice.position, nowMinute }),
+    };
   }, [tripCard, data, now, choice.position]);
 
-  const view = kind
+  const today = kind
     ? tripPillView({
         kind,
         summary,
@@ -65,6 +70,26 @@ function useTripPill(kind: SheetKind | null, sheetOpen: boolean) {
         userCollapsed,
         progress,
         line: tripCard?.line ?? null,
+      })
+    : null;
+
+  // Os momentos da Jornada (D-575); sem plano do "Vou neste" volta a mesma pílula de cima.
+  const plan = journey?.plan ?? null;
+  const planLine = plan
+    ? { code: plan.lineCode, color: data?.lineInfo.get(plan.lineId)?.color ?? lineColors[plan.lineCode]?.color ?? colors.accent }
+    : null;
+  const view = kind
+    ? journeyPillView(today, {
+        journey,
+        kind,
+        now,
+        openRide: tripCard !== null || rides.some((r) => r.status === "open"),
+        ride: stops ? { lineCode: tripCard?.line?.code ?? null, stops } : null,
+        keyboardOpen,
+        sheetOpen,
+        userCollapsed,
+        progress,
+        line: tripCard?.line ?? planLine,
       })
     : null;
 
@@ -78,7 +103,17 @@ function useTripPill(kind: SheetKind | null, sheetOpen: boolean) {
     [view],
   );
 
-  const openTrip = useCallback(() => dispatch({ type: "push", sheet: { kind: "trip" } }), [dispatch]);
+  const target = view?.target;
+  const openTrip = useCallback(() => {
+    if (target !== "home") {
+      dispatch({ type: "push", sheet: { kind: "trip" } });
+      return;
+    }
+    // Volta ao Início: fecha as telas, depois as folhas de cima para baixo, e baixa a gaveta para o mapa aparecer.
+    if (navigationRef.isReady() && navigationRef.canGoBack()) navigationRef.dispatch(StackActions.popToTop());
+    for (const entry of [...sheetState.stack.slice(1)].reverse()) dispatch({ type: "close", id: entry.id });
+    collapseHome();
+  }, [target, sheetState.stack, dispatch, collapseHome]);
 
   return { view, tripCard, onDrag, openTrip };
 }
@@ -89,7 +124,7 @@ function TripPillLayer({
   onDrag,
   onHeight,
 }: {
-  view: TripPillView | null;
+  view: PillView | null;
   onPress: () => void;
   onDrag: (translationX: number) => void;
   onHeight?: (height: number) => void;
