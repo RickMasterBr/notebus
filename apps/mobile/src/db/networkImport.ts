@@ -16,7 +16,7 @@ export type NetworkPreview =
       lines: number;
       stops: number;
       trips: number;
-      /** Todos os quadros do arquivo já estão no banco: importar não muda nada. */
+      /** Todos os quadros e traçados do arquivo já estão no banco: importar não muda nada. */
       jaInstalada: boolean;
     }
   | { ok: false; reason: "invalid"; detail: string };
@@ -30,13 +30,18 @@ export async function prepareNetworkImport(db: ImportDb, json: unknown): Promise
     return { ok: false, reason: "invalid", detail: error instanceof Error ? error.message : String(error) };
   }
   const known = new Set((await db.all("SELECT id FROM timetable", [])).map((r) => r.id as string));
+  const drawn = new Set((await db.all("SELECT pattern_id FROM pattern_shape", [])).map((r) => r.pattern_id as string));
   return {
     ok: true,
     vigencia: seed.timetables[0]?.validFrom ?? "",
     lines: seed.lines.length,
     stops: seed.stops.length,
     trips: seed.trips.length,
-    jaInstalada: seed.timetables.length > 0 && seed.timetables.every((t) => known.has(t.id)),
+    // Mesma vigência com traçado que o banco ainda não tem (rede importada antes da D-493): deixa importar o que falta.
+    jaInstalada:
+      seed.timetables.length > 0 &&
+      seed.timetables.every((t) => known.has(t.id)) &&
+      (seed.patternShapes ?? []).every((s) => drawn.has(s.patternId)),
   };
 }
 

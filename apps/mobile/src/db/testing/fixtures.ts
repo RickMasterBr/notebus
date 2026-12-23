@@ -88,5 +88,11 @@ const v7 = [
   `INSERT INTO shadow_guess (id, created_at, updated_at, source, transition, at, pattern_stop_id, would_be_state, journey_id) VALUES ('sg', ${c}, 'user', 'reach_stop', ${T}, 'ps-1', 'at_stop', 'jny')`,
 ];
 
+/** Versão 8 (0007, D-493): as linhas da v7 mais o traçado do percurso `pat` (`pattern_shape`). */
+const v8 = [
+  ...v7,
+  `INSERT INTO pattern_shape (id, created_at, updated_at, source, official_key, pattern_id, points_json) VALUES ('psh', ${c}, 'official', 'exemplo/X1/ida/shape', 'pat', '[[39.7,-8.8],[39.71,-8.81]]')`,
+];
+
 /** Fixture de cada versão, pelo número da versão (= quantas migrações reais rodaram). */
-export const fixtures: Record<number, readonly string[]> = { 1: v1, 2: v2, 3: v3, 4: v4, 5: v5, 6: v6, 7: v7 };
+export const fixtures: Record<number, readonly string[]> = { 1: v1, 2: v2, 3: v3, 4: v4, 5: v5, 6: v6, 7: v7, 8: v8 };

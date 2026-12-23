@@ -66,6 +66,16 @@ export interface SeedFile {
    * só chega na E-08). Os nacionais não vêm aqui: vêm da biblioteca. Opcional para o arquivo da E-01, que não tinha.
    */
   holidays?: SeedHoliday[];
+  /** Traçado de cada percurso (D-493), só no formato 2; no máximo um por percurso. Percurso sem traçado não aparece aqui. */
+  patternShapes?: SeedPatternShape[];
+}
+
+/** O traçado de um percurso: vértices `[lat, lon]` na ordem do percurso. Chave = a do percurso mais `/shape`. */
+export interface SeedPatternShape {
+  id: string;
+  key: string;
+  patternId: string;
+  points: [lat: number, lon: number][];
 }
 
 /** Um feriado do arquivo; chave `mobilis/holiday/<AAAA-MM-DD>` (D-086), `id` = UUIDv5 dela. */
@@ -100,9 +110,10 @@ const SHAPE: Record<string, Record<string, Field>> = {
   trips: { id: "s", key: "s", timetableId: "s", firstPosition: "i", lastPosition: "i", sourceTable: "i" },
   stopTimes: { id: "s", key: "s", tripId: "s", patternStopId: "s", serviceMinute: "i" },
   holidays: { id: "s", key: "s", date: "s", name: "s", scope: "s" },
+  patternShapes: { id: "s", key: "s", patternId: "s" },
 };
-/** Listas que o arquivo pode não ter (arquivos de antes da E-02). */
-const OPTIONAL_LISTS = new Set(["holidays"]);
+/** Listas que o arquivo pode não ter (arquivos de antes da E-02 e da E4). */
+const OPTIONAL_LISTS = new Set(["holidays", "patternShapes"]);
 const DAY_TYPES = ["weekday", "saturday", "sunday_holiday"];
 const MD = /^\d\d-\d\d$/;
 const DATE = /^\d{4}-\d\d-\d\d$/;
@@ -154,6 +165,7 @@ export function parseSeedFile(value: unknown): SeedFile {
         problems.push(`timetables[${i}]: validFrom AAAA-MM-DD e validTo nulo`);
       }
       if (list === "stops") problems.push(...checkStopCoords(row, i, v2));
+      if (list === "patternShapes") problems.push(...checkShapePoints(row, i, v2));
       if (list === "patternStops" && row.distM !== undefined && !(v2 && Number.isInteger(row.distM) && (row.distM as number) >= 0)) {
         problems.push(`patternStops[${i}].distM: inteiro >= 0, só no formato 2`);
       }
@@ -173,10 +185,24 @@ export function parseSeedFile(value: unknown): SeedFile {
   }
   if (problems.length === 0) {
     const seed = value as unknown as SeedFile;
-    problems.push(...checkReferences(seed), ...checkDistM(seed), ...checkIds(seed), ...checkHolidays(seed.holidays ?? []), ...checkTripDates(seed));
+    problems.push(...checkReferences(seed), ...checkDistM(seed), ...checkShapes(seed), ...checkIds(seed), ...checkHolidays(seed.holidays ?? []), ...checkTripDates(seed));
   }
   if (problems.length > 0) throw new SeedFormatError(problems);
   return value as unknown as SeedFile;
+}
+
+/** Traçado: percurso do próprio arquivo, no máximo um por percurso, e a chave é a do percurso mais `/shape`. */
+function checkShapes(seed: SeedFile): string[] {
+  const keyOf = new Map(seed.patterns.map((p) => [p.id, p.key]));
+  const seen = new Set<string>();
+  return (seed.patternShapes ?? []).flatMap((s) => {
+    const errors: string[] = [];
+    if (!keyOf.has(s.patternId)) errors.push(`referência solta: traçado ${s.key} → percurso ${s.patternId}`);
+    else if (s.key !== `${keyOf.get(s.patternId)}/shape`) errors.push(`traçado ${s.key}: a chave deve ser a do percurso mais /shape`);
+    if (seen.has(s.patternId)) errors.push(`percurso ${s.patternId}: mais de um traçado`);
+    seen.add(s.patternId);
+    return errors;
+  });
 }
 
 /** `distM` por percurso: em todas as paragens ou em nenhuma, e não decrescente ao longo das posições. */
@@ -196,13 +222,22 @@ function checkDistM(seed: SeedFile): string[] {
   return errors;
 }
 
+const coordOk = (v: unknown, max: number) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= max;
+
+/** Vértices do traçado (formato 2): pelo menos dois pares `[lat, lon]` finitos e em faixa. */
+function checkShapePoints(row: Record<string, unknown>, i: number, v2: boolean): string[] {
+  if (!v2) return [`patternShapes[${i}]: só no formato 2`];
+  const p = row.points;
+  const ok = Array.isArray(p) && p.length >= 2 && p.every((x) => Array.isArray(x) && x.length === 2 && coordOk(x[0], 90) && coordOk(x[1], 180));
+  return ok ? [] : [`patternShapes[${i}].points: pelo menos dois pares [lat, lon] em faixa`];
+}
+
 /** `lat`/`lon` dos pontos (formato 2): os dois ou nenhum, finitos e em faixa; no formato 1 nenhum dos dois. */
 function checkStopCoords(row: Record<string, unknown>, i: number, v2: boolean): string[] {
   const { lat, lon } = row;
   if (lat === undefined && lon === undefined) return [];
   if (!v2) return [`stops[${i}]: lat/lon só no formato 2`];
-  const ok = (v: unknown, max: number) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= max;
-  return ok(lat, 90) && ok(lon, 180) ? [] : [`stops[${i}]: lat e lon juntos, lat de -90 a 90 e lon de -180 a 180`];
+  return coordOk(lat, 90) && coordOk(lon, 180) ? [] : [`stops[${i}]: lat e lon juntos, lat de -90 a 90 e lon de -180 a 180`];
 }
 
 /** `notOn`/`alsoOn` da viagem (formato 2): listas de datas reais, sem repetição, sem data nas duas. */
@@ -269,7 +304,7 @@ export function checkReferences(seed: SeedFile): string[] {
  * Isso assegura que re-importar os mesmos dados gera sempre os mesmos IDs.
  */
 export function checkIds(seed: SeedFile): string[] {
-  const all = [seed.stops, seed.lines, seed.patterns, seed.patternStops, seed.timetables, seed.trips, seed.stopTimes, seed.holidays ?? []];
+  const all = [seed.stops, seed.lines, seed.patterns, seed.patternStops, seed.timetables, seed.trips, seed.stopTimes, seed.holidays ?? [], seed.patternShapes ?? []];
   return all.flat().flatMap((x) => (x.id === officialId(x.key) ? [] : [`V8: ID de ${x.key} não é o UUIDv5 da chave`]));
 }
 

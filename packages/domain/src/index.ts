@@ -8,7 +8,7 @@ export type { SearchableLine, SearchableStop } from "./search";
 export { formatServiceMinute } from "./serviceMinute";
 export { OFFICIAL_ID_NAMESPACE, officialId, sha1Hex, uuidv5, uuidv7 } from "./ids";
 export { SeedFormatError, parseSeedFile } from "./seedFormat";
-export type { DayTypeCode, SeedFile, SeedHoliday } from "./seedFormat";
+export type { DayTypeCode, SeedFile, SeedHoliday, SeedPatternShape } from "./seedFormat";
 export {
   checkBusOption,
   checkObservationInterval,
@@ -101,6 +101,8 @@ export { DOMAIN_CONFIG } from "./config";
 export { MAX_MARGIN_MINUTES, clampMargin } from "./margin";
 export { distanceM, medianPoint } from "./geo";
 export type { GeoPoint, PositionFix } from "./geo";
+export { buildPatternTrack } from "./patternTrack";
+export type { PatternTrack, TrackPoint } from "./patternTrack";
 export { nearestPlace, suggestStop } from "./nearby";
 export { suggestStopLocation, validateLocation } from "./stopLocation";
 export type { LocationCheck, StopLocationRecord } from "./stopLocation";
