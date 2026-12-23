@@ -28,7 +28,8 @@ describe("tripCardHomeWiring (D-413, D-570): o cartão do Início abre a tela ch
     const code = read("sheets/HomeSheet.tsx");
 
     expect(code).toContain('const openTripScreen = () => dispatch({ type: "push", sheet: { kind: "trip" } });');
-    expect(code).toContain("onOpen={openTripScreen}");
+    expect(code).toContain("onOpen={target ? openCard : undefined}");
+    expect(code).toContain("else openTripScreen();");
   });
 
   it("TripCard.tsx usa a prop summary e a dica nova", () => {

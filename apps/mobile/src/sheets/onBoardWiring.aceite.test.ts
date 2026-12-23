@@ -53,7 +53,7 @@ describe("a gaveta Descer em", () => {
 describe("os botões a bordo", () => {
   it("Descer em e Desci aqui sem escolha abrem a gaveta; com escolha, só o Desci aqui grava", () => {
     expect(hook).toMatch(
-      /if \(trip && tripCard\) \{ if \(id === "choose_alight" \|\| \(id === "alight" && trip\.alightRow === null\)\) setChoosingRide\(tripCard\.rideId\); else if \(id === "alight"\) void alightHere\(\); else if \(id === "not_boarded"\) notBoarded\(tripCard\); else if \(id === "dismiss"\) dismiss\(tripCard\); return; \} if \(!plan\) return;/,
+      /if \(trip && tripCard\) \{ if \(id === "choose_alight" \|\| \(id === "alight" && trip\.alightRow === null\)\) setChoosingRide\(tripCard\.rideId\); else if \(id === "alight"\) void alightHere\(\); else if \(id === "not_boarded"\) notBoarded\(tripCard\); else if \(id === "dismiss"\) dismiss\(tripCard\); return; \} if \(!plan\) \{ if \(id === "close"\) void journeyTaps\.close\(\); return; \}/,
     );
   });
 
@@ -66,14 +66,14 @@ describe("os botões a bordo", () => {
 
   it("o cartão lê a viagem aberta, com ou sem Vou neste", () => {
     expect(hook).toContain("tripCard && data ? tripRide({ card: tripCard, data, chosenPosition: choice.position, now: instant }) : null");
-    expect(hook).toContain("homeJourneyCard({ journey, now: instant, openRide, ride: trip?.view ?? null })");
+    expect(hook).toContain("homeJourneyCard({ journey, now: instant, openRide, ride: openTrip?.view ?? null, alightName, tableDiffMin: after.tableDiffMin })");
   });
 });
 
 describe("o Início a bordo", () => {
   it("o cartão abre a tela cheia, com a linha de paragens; o cartão antigo fica só para a viagem fora da tabela", () => {
     expect(home).toContain("stops={journey.trip?.stops}");
-    expect(home).toContain("onOpen={openTripScreen}");
+    expect(home).toContain("onOpen={target ? openCard : undefined}");
     expect(home).toContain("const tripCard = inJourney ? null : openTrip;");
     expect(home).toMatch(/\{tripCard \? \( <TripCard card=\{tripCard\}[^/]*onNotBoarded=\{\(\) => notBoarded\(tripCard\)\} onDismiss=\{\(\) => dismiss\(tripCard\)\}/);
   });
@@ -107,7 +107,7 @@ describe("a tela cheia", () => {
   it("não fecha sozinha antes do ônibus: só sem viagem e sem momento a mostrar, e nunca no meio do Desci aqui", () => {
     expect(screen).toContain("const empty = card === null && view === null;");
     expect(screen).toContain('if (status === "ready" && empty && !doneText && !isAlighting()) close();');
-    expect(screen.match(/close\(\)/g)).toHaveLength(2);
+    expect(screen.match(/close\(\)/g)).toHaveLength(3); // o terceiro leva ao mapa da "A pé" (v1-e4-13)
   });
 
   it("viagem fora da tabela: o aviso, Não embarquei e Dispensar de sempre, antes do cartão", () => {

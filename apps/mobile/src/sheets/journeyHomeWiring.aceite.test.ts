@@ -116,8 +116,8 @@ describe("a Jornada na gaveta do Início", () => {
   });
 
   it("todo toque do cartão passa pela trava, e ela recomeça quando um botão muda de lugar ou de função, e quando o cartão entra ou sai", () => {
-    expect(card).toContain("useCardHold(buttonPlaces(card, full && stops ? stops.collapsed : null));");
-    expect(cardTaps).toMatch(/useLayoutEffect\(\(\) => \{ cardGuard\.hold\(realNow\(\)\); return \(\) => cardGuard\.hold\(realNow\(\)\); \}, \[places\]\);/);
+    expect(card).toContain("useCardHold(buttonPlaces(card, full && stops ? stops.collapsed : null), covered);");
+    expect(cardTaps).toMatch(/useLayoutEffect\(\(\) => \{ const hold = \(\) => \{ if \(!coveredRef\.current\) cardGuard\.hold\(realNow\(\)\); \}; hold\(\); return hold; \}, \[places\]\);/);
     expect(cardTaps).toContain("export function guarded(run: () => void): void { if (cardGuard.take(realNow())) run(); }");
     const presses = [...card.matchAll(/<Pressable[^]*?onPress=\{(\(\) => \w+)\(/g)].map((m) => m[1]);
     expect(presses).toEqual(["() => guarded", "() => guarded"]);
@@ -147,6 +147,7 @@ describe("a Jornada na gaveta do Início", () => {
   });
 
   it("tocar no cartão abre a tela cheia (v1-e4-12)", () => {
-    expect(home).toMatch(/<JourneyCard [^/]*onOpen=\{openTripScreen\}/);
+    expect(home).toMatch(/<JourneyCard [^/]*onOpen=\{target \? openCard : undefined\}/);
+    expect(home).toContain("else openTripScreen(); };");
   });
 });
