@@ -19,6 +19,7 @@ import { motion, radius, space, type, useTheme } from "../theme";
 import { useReduceMotion } from "../sheets/useReduceMotion";
 import { LineBadge } from "./LineBadge";
 import { shouldStackTripButtons } from "./stackFontScale";
+import { afterCardChange } from "./cardTaps";
 import { pressedStyle } from "./pressed";
 
 const DROP = 12;
@@ -105,7 +106,7 @@ export function TripCard({
         {card.trip && !card.unmatched ? (
           <Pressable
             accessibilityRole="button"
-            onPress={onAlight}
+            onPress={() => afterCardChange(onAlight)}
             style={({ pressed }) => [styles.alight, stacked && styles.alightStacked, { backgroundColor: colors.accent }, pressedStyle(pressed)]}
           >
             <Text style={[type.bodyStrong, { color: colors.onAccent }]}>{t("home.trip.alight_button")}</Text>
@@ -145,7 +146,7 @@ function TextAction({ label, color, onPress }: { label: string; color: string; o
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={onPress}
+      onPress={() => afterCardChange(onPress)}
       style={({ pressed }) => [styles.textAction, pressedStyle(pressed)]}
     >
       <Text style={[type.subtitle, { color }]}>{label}</Text>
