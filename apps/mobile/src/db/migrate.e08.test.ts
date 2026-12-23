@@ -25,7 +25,7 @@ const columnsOf = (conn: NodeSqlite, table: string) => conn.all(`PRAGMA table_in
 
 describe("E-08: migração 0003, holiday.recurring", () => {
   it("é a quarta migração e só faz ALTER TABLE holiday ADD recurring", () => {
-    expect(migrations).toHaveLength(8);
+    expect(migrations).toHaveLength(9);
     const statements = migrations[3]!.sql.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
     expect(statements).toEqual(["ALTER TABLE `holiday` ADD `recurring` integer DEFAULT false NOT NULL;"]);
   });

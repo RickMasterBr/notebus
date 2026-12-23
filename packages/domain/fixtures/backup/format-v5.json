@@ -1,7 +1,7 @@
 {
   "format": "notebus-backup",
   "formatVersion": 5,
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "appVersion": "1.0.0",
   "exportedAt": "2026-10-08T17:00:00Z",
   "network": {
@@ -42,7 +42,7 @@
     "shadow_guess": 0,
     "official_edits": 1
   },
-  "checksum": "sha256:c720809e48d3d6df88f2f2064a38bbbc3082d7213333302a0135400d7d4288a3",
+  "checksum": "sha256:2cfc9244519ccb80796efc8b773fe381d1e3fa8c402f4198c83148e9f02af09c",
   "tables": {
     "observation": [
       {

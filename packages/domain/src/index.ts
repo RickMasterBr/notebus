@@ -166,7 +166,7 @@ export type {
   Sha256,
 } from "./backup";
 export { DECLARE_NIGHT_CUTOFF_MINUTES, declaredServiceMinute, passageChoices, planDeclaration, type DeclareInput, type DeclarePlan, type DeclareRefusal, type DeclareReplaces, type DeclareStep, type DeclareTrip, type PassageChoice } from "./declare";
-export { JOURNEY_CONFIG, newJourney, reduce as reduceJourney } from "./journey";
+export { AFTER_UNTIL_MS, JOURNEY_CONFIG, newJourney, planDeadline, reduce as reduceJourney, reducePlan } from "./journey";
 export type {
   AutoTransition,
   BoardGates,
@@ -177,6 +177,8 @@ export type {
   JourneyConfig,
   JourneyEvent,
   JourneyOutcome,
+  JourneyPlanEvent,
+  JourneyPlanHours,
   JourneyState,
   Source as JourneySource,
   Step as JourneyStep,

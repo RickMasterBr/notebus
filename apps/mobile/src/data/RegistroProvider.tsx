@@ -36,13 +36,34 @@ import { matchNetworkOf, passageRecords } from "./records";
 import { type AlightRow, type TripCardModel, boardingOf, buildTripCard } from "./rideView";
 import { clockText } from "./stopCard";
 import { useNowTick } from "./useNowTick";
+import { arrivedAtPlace, cancelJourney, closeSummary, leaveNow, missedBus, reachedStop, startJourney } from "./journeyActions";
 import { reconcileJourneys } from "./journeyFromRides";
+import type { JourneyPlan } from "./journeyPlan";
+import { type JourneyNow, loadJourney } from "./journeyStore";
 import { requestReschedule } from "../notifications/runtime";
 import { onPendingIntent, peekPendingIntent, takePendingIntent } from "../notifications/pendingIntent";
 import { openRecordSheet, sheetsAvailable } from "../sheets/SheetsContext";
 import { t } from "../i18n";
 
 type Db = Parameters<typeof createRegistro>[0];
+
+/** Os toques da Jornada (E4-3). `false` = nada mudou (a Jornada já era outra, ou há viagem aberta). Nenhum grava no caderno. */
+export interface JourneyTaps {
+  /** "Vou neste". */
+  start: (plan: JourneyPlan) => Promise<boolean>;
+  /** "Saí agora". */
+  leave: () => Promise<boolean>;
+  /** "Cheguei ao ponto". */
+  reachStop: () => Promise<boolean>;
+  /** "Perdi". */
+  miss: () => Promise<boolean>;
+  /** "Cancelar". */
+  cancel: () => Promise<boolean>;
+  /** "Cheguei", a pé até o lugar. */
+  arrive: () => Promise<boolean>;
+  /** "Fechar" da Concluída. */
+  close: () => Promise<boolean>;
+}
 
 export interface RegistroValue {
   status: "loading" | "ready";
@@ -52,6 +73,9 @@ export interface RegistroValue {
   records: readonly PassageRecord[];
   /** O cartão do `ride` aberto; `null` sem viagem em curso (ou com os horários ainda carregando). */
   tripCard: TripCardModel | null;
+  /** A Jornada aberta, ou a última que chegou e não foi fechada; `null` sem nenhuma. */
+  journey: JourneyNow | null;
+  journeyTaps: JourneyTaps;
   /** Embarque na linha escolhida da folha Registrar. Devolve o `observationId` se o fato foi gravado. */
   board: (stopId: string, choice: BoardChoice) => Promise<string | null>;
   /** Embarque novo com a viagem aberta escolhida (D-403). */
@@ -104,6 +128,8 @@ const RegistroContext = createContext<RegistroValue>({
   rides: [],
   records: [],
   tripCard: null,
+  journey: null,
+  journeyTaps: { start: nothing, leave: nothing, reachStop: nothing, miss: nothing, cancel: nothing, arrive: nothing, close: nothing },
   board: async () => null,
   boardOver: async () => null,
   alight: nothing,
@@ -135,6 +161,10 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
     rides: [],
   });
 
+  const [journey, setJourney] = useState<JourneyNow | null>(null);
+  const journeyRef = useRef(journey);
+  journeyRef.current = journey;
+
   const scheduleRef = useRef(schedule);
   scheduleRef.current = schedule;
   const nowRef = useRef(now);
@@ -161,15 +191,22 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
     }
   }, [registro]);
 
+  /** A Jornada que as telas leem; sem mudança, fica o mesmo objeto (nada renderiza de novo). */
+  const showJourney = useCallback(async () => {
+    const next = await loadJourney(db);
+    setJourney((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+  }, [db]);
+
   /** Depois de gravar o fato: mostra o que há, refaz a fila da dedução e mostra de novo. Nada disso bloqueia o toque. */
   // A Jornada acompanha a viagem registrada (E4-1, D-552): uma rodada por vez, nunca derruba o registro.
   const reconcile = useCallback(async () => {
     try {
       await registro.exclusive(() => reconcileJourneys(db, nowRef.current()));
+      await showJourney();
     } catch {
       // a próxima rodada refaz
     }
-  }, [registro, db]);
+  }, [registro, db, showJourney]);
 
   const settle = useCallback(async () => {
     requestReschedule(); // o aviso usa o que você registrou (E-06 §3.2); não espera
@@ -232,6 +269,11 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
   useEffect(() => {
     if (scheduleReady && hasOpenRide) void expire();
   }, [instant, scheduleReady, hasOpenRide, expire]);
+  // As horas do plano (E4-3): só com "Vou neste" aberto, a cada minuto; a volta do segundo plano já concilia em `settle`.
+  const hasOpenPlan = journey !== null && journey.plan !== null && journey.state !== "done";
+  useEffect(() => {
+    if (scheduleReady && hasOpenPlan) void reconcile();
+  }, [instant, scheduleReady, hasOpenPlan, reconcile]);
   useEffect(() => {
     const sub = AppState.addEventListener("change", (next) => {
       if (next === "active" && scheduleReady) {
@@ -267,7 +309,42 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
     [toast],
   );
 
-  const undone = useCallback((body: string) => toast.show({ title: t("toast.undo_done.title"), body }), [toast]);
+  /** Todo Desfazer termina aqui: a Jornada volta junto com o registro. */
+  const undone = useCallback(
+    (body: string) => {
+      void reconcile();
+      toast.show({ title: t("toast.undo_done.title"), body });
+    },
+    [toast, reconcile],
+  );
+
+  const journeyTaps = useMemo<JourneyTaps>(() => {
+    const tap = async (run: (at: number) => Promise<boolean>): Promise<boolean> => {
+      const at = nowRef.current(); // a hora do toque, não a da vez na fila
+      try {
+        const changed = await registro.exclusive(() => run(at));
+        await showJourney();
+        requestReschedule(); // quem já saiu não recebe o aviso; quem cancelou volta a receber
+        return changed;
+      } catch {
+        failed(() => void tap(run));
+        return false;
+      }
+    };
+    const own = (run: (journey: JourneyNow, at: number) => Promise<boolean>) => () => {
+      const current = journeyRef.current;
+      return current ? tap((at) => run(current, at)) : Promise.resolve(false);
+    };
+    return {
+      start: (plan) => tap((at) => startJourney(db, plan, at)),
+      leave: own((j, at) => leaveNow(db, j.id, at)),
+      reachStop: own((j, at) => (j.plan ? reachedStop(db, j.id, j.plan, at) : Promise.resolve(false))),
+      miss: own((j, at) => missedBus(db, j.id, at)),
+      cancel: own((j, at) => cancelJourney(db, j.id, at)),
+      arrive: own((j, at) => arrivedAtPlace(db, j.id, at)),
+      close: own((j, at) => closeSummary(db, j.id, at)),
+    };
+  }, [registro, db, showJourney, failed]);
 
   const board = useCallback(
     async (stopId: string, choice: BoardChoice): Promise<string | null> => {
@@ -771,6 +848,7 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
         try {
           await registro.notBoarded(card.rideId, nowRef.current());
           await reload();
+          void reconcile();
         } catch {
           failed(() => void attempt());
           return;
@@ -795,7 +873,7 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
       };
       void attempt();
     },
-    [registro, toast, failed, undone, reload],
+    [registro, toast, failed, undone, reload, reconcile],
   );
 
   const dismiss = useCallback(
@@ -804,6 +882,7 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
         try {
           await registro.dismiss(card.rideId, nowRef.current());
           await reload();
+          void reconcile();
         } catch {
           failed(() => void attempt());
           return;
@@ -828,7 +907,7 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
       };
       void attempt();
     },
-    [registro, toast, failed, undone, reload],
+    [registro, toast, failed, undone, reload, reconcile],
   );
 
   const exclusive = registro.exclusive;
@@ -840,6 +919,8 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
       rides: state.rides,
       records,
       tripCard,
+      journey,
+      journeyTaps,
       board,
       boardOver,
       alight,
@@ -863,6 +944,8 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
       state.rides,
       records,
       tripCard,
+      journey,
+      journeyTaps,
       board,
       boardOver,
       alight,

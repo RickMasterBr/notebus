@@ -9,8 +9,8 @@ export type JourneyState = "planned" | "walking_to_stop" | "at_stop" | "riding" 
 export type JourneyOutcome = "arrived" | "gave_up" | "expired" | "replaced";
 /** Paragem do percurso: o `pattern_stop_id` (identidade) e a posição dela no percurso. Troca o índice solto do Fable (ADR-0010 §2.1). */
 export interface StopRef { patternStopId: string; position: number }
-/** O lugar para onde a pessoa quer ir, como ela escreveu (D-550, ajuste 2). Vazio na E4-1: só o toque cria Jornada; o "Ir para" o preenche (E4-3 e E5). */
-export interface Destination { name: string; lat: number; lon: number }
+/** O lugar para onde a pessoa quer ir, como ela escreveu (D-550, ajuste 2). Lugar sem posição no mapa guarda só o nome. */
+export interface Destination { name: string; lat: number | null; lon: number | null }
 export type Source = "tap" | "alarm" | "geofence" | "fix" | "track" | "pedometer" | "timeout";
 export type AutoTransition = "leave" | "reach_stop" | "board" | "approach" | "alight" | "arrive";
 
@@ -29,6 +29,8 @@ export interface Journey {
   boardProvisional: boolean;         // true até a viagem se consolidar no traçado
   alightedAtMs: number | null;
   arrivedAtMs: number | null;
+  /** A chegada foi pela hora prevista, sem toque nem sensor (D-572). */
+  arrivalEstimated: boolean;
   /** Fotografia de antes da última transição automática: é o que "Desfazer" repõe. */
   prev: Journey | null;
 }
@@ -81,7 +83,7 @@ export interface Step { journey: Journey; effects: Effect[] }
 
 export function newJourney(id: string, atMs: number, boardStop: StopRef | null, alightStop: StopRef | null, destination: Destination | null = null): Journey {
   return { id, state: "planned", outcome: null, boardStop, alightStop, plannedAlightStop: alightStop, destination, enteredAtMs: atMs, leftOriginAtMs: null,
-    stopArrivedAtMs: null, boardedAtMs: null, boardProvisional: false, alightedAtMs: null, arrivedAtMs: null, prev: null };
+    stopArrivedAtMs: null, boardedAtMs: null, boardProvisional: false, alightedAtMs: null, arrivedAtMs: null, arrivalEstimated: false, prev: null };
 }
 const stay = (j: Journey, ...effects: Effect[]): Step => ({ journey: j, effects });
 function go(j: Journey, state: JourneyState, atMs: number, patch: Partial<Journey>, auto: boolean, effects: Effect[]): Step {
@@ -203,5 +205,68 @@ export function reduce(j: Journey, e: JourneyEvent, ctx: Ctx): Step {
       if (j.state === "walking_to_place" && age > cfg.walkToPlaceExpiresMs) return end(j, "expired", e.atMs, []);
       return stay(j);
     }
+  }
+}
+
+// ─── O plano do "Vou neste" (E4-3, D-564 a D-573) ───────────────────────────
+
+/** As horas do plano que encerram a Jornada, em instantes. */
+export interface JourneyPlanHours {
+  /** O "até" do ônibus no ponto. */
+  untilMs: number;
+  /** A chegada prevista ao lugar, contada da descida; `null` sem tempo a pé cadastrado. */
+  arriveMs: number | null;
+}
+/** Folga depois do "até" para quem já saiu de casa (D-569). */
+export const AFTER_UNTIL_MS = 30 * 60_000;
+
+/**
+ * O que só acontece com plano, por toque, por hora ou porque o registro foi desfeito. Fica fora de `JourneyEvent` de propósito: nada
+ * aqui vem de sensor, então não passa pela porta da detecção (`detection.ts`) nem pelo modo sombra.
+ */
+export type JourneyPlanEvent =
+  | { type: "replaced"; atMs: number }                  // outro "Vou neste", ou embarque noutro ônibus
+  | { type: "replace_undone"; atMs: number }            // o embarque que trocou o plano foi desfeito
+  | { type: "plan_expired"; atMs: number }
+  | { type: "arrived_by_clock"; atMs: number }
+  | { type: "boarding_undone"; atMs: number; boardStop: StopRef; to: "before" | "at_stop" }  // desfazer; "Não embarquei"
+  | { type: "alighting_undone"; atMs: number };
+
+const beforeBus = (s: JourneyState): boolean => s === "planned" || s === "walking_to_stop" || s === "at_stop";
+
+/**
+ * A segunda entrada da máquina, só para Jornada com plano. Não devolve efeitos: nenhum destes eventos grava no caderno, arma região
+ * ou pergunta. Evento fora de hora devolve a mesma Jornada.
+ */
+export function reducePlan(j: Journey, e: JourneyPlanEvent): Journey {
+  const close = (outcome: JourneyOutcome, patch: Partial<Journey> = {}): Journey => ({ ...j, ...patch, state: "done", outcome, enteredAtMs: e.atMs, prev: null });
+  switch (e.type) {
+    case "replaced":
+      return j.state === "done" ? j : { ...close("replaced"), prev: { ...j, prev: null } };
+    case "replace_undone":
+      return j.state === "done" && j.outcome === "replaced" && j.prev ? { ...j.prev, prev: null } : j;
+    case "plan_expired":
+      return beforeBus(j.state) || j.state === "walking_to_place" ? close("expired") : j;
+    case "arrived_by_clock":
+      return j.state === "walking_to_place" ? close("arrived", { arrivedAtMs: e.atMs, arrivalEstimated: true }) : j;
+    case "boarding_undone": {
+      if (j.state !== "riding" && j.state !== "alighting" && j.state !== "walking_to_place") return j;
+      const state: JourneyState = e.to === "at_stop" || j.stopArrivedAtMs !== null ? "at_stop" : j.leftOriginAtMs !== null ? "walking_to_stop" : "planned";
+      return { ...j, state, enteredAtMs: e.atMs, boardStop: e.boardStop, alightStop: j.plannedAlightStop, boardedAtMs: null, boardProvisional: false, alightedAtMs: null, prev: null };
+    }
+    case "alighting_undone":
+      if (j.boardedAtMs === null || (j.state !== "walking_to_place" && j.state !== "done")) return j;
+      return { ...j, state: "riding", outcome: null, enteredAtMs: e.atMs, alightStop: j.plannedAlightStop, alightedAtMs: null, arrivedAtMs: null, arrivalEstimated: false, prev: null };
+  }
+}
+
+/** Quando a Jornada com plano encerra sozinha, e como. `null` = não encerra por hora (a bordo quem manda é a viagem registrada). */
+export function planDeadline(j: Journey, h: JourneyPlanHours, cfg: JourneyConfig = JOURNEY_CONFIG): JourneyPlanEvent | null {
+  switch (j.state) {
+    case "planned": return { type: "plan_expired", atMs: h.untilMs + 60_000 };   // o minuto do "até" ainda vale inteiro
+    case "walking_to_stop": case "at_stop": return { type: "plan_expired", atMs: h.untilMs + AFTER_UNTIL_MS };
+    case "walking_to_place":
+      return h.arriveMs !== null ? { type: "arrived_by_clock", atMs: h.arriveMs } : { type: "plan_expired", atMs: (j.alightedAtMs ?? j.enteredAtMs) + cfg.walkToPlaceExpiresMs };
+    case "riding": case "alighting": case "done": return null;
   }
 }

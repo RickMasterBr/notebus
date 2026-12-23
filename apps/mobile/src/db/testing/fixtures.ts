@@ -94,5 +94,11 @@ const v8 = [
   `INSERT INTO pattern_shape (id, created_at, updated_at, source, official_key, pattern_id, points_json) VALUES ('psh', ${c}, 'official', 'exemplo/X1/ida/shape', 'pat', '[[39.7,-8.8],[39.71,-8.81]]')`,
 ];
 
+/** Versão 9 (0008, D-564): as linhas da v8 mais uma Jornada com o plano do "Vou neste". */
+const v9 = [
+  ...v8,
+  `INSERT INTO journey (id, created_at, updated_at, source, state, entered_at, trip_id, service_date, plan_json, arrival_estimated, closed_at) VALUES ('jny-plan', ${c}, 'user', 'planned', ${T}, 'trip-1', '2026-10-01', '{"version":1}', 0, NULL)`,
+];
+
 /** Fixture de cada versão, pelo número da versão (= quantas migrações reais rodaram). */
-export const fixtures: Record<number, readonly string[]> = { 1: v1, 2: v2, 3: v3, 4: v4, 5: v5, 6: v6, 7: v7, 8: v8 };
+export const fixtures: Record<number, readonly string[]> = { 1: v1, 2: v2, 3: v3, 4: v4, 5: v5, 6: v6, 7: v7, 8: v8, 9: v9 };

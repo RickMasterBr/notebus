@@ -13,10 +13,10 @@ import {
   type PlannedDeparture,
   type WindowDeparture,
 } from "@notebus/domain";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, notInArray } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { selectLive } from "../db/query";
-import { observation } from "../db/schema";
+import { journey, observation } from "../db/schema";
 import { configWithMargin, loadSchedule as loadScheduleFromDb, type ScheduleSnapshot } from "../data/schedule";
 import { readPreferences } from "../db/preferences";
 import { ruleOf, sharedAlarms, type PlannedEventInput } from "../db/alarms";
@@ -113,19 +113,23 @@ export function createScheduler(deps: SchedulerDeps) {
       (await selectLive(db, observation, and(eq(observation.kind, "boarded"), isNotNull(observation.tripId), isNotNull(observation.serviceDate))))
         .map((o) => `${o.tripId}|${o.serviceDate}`),
     );
+    // Quem já saiu para esta viagem ("Saí agora" em diante) não é avisado dela, nem pelo "Adiar" (ideia 324, D-552).
+    const left = new Set(
+      (await selectLive(db, journey, and(isNotNull(journey.tripId), notInArray(journey.state, ["planned", "done"])))).map((j) => `${j.tripId}|${j.serviceDate}`),
+    );
     // Saída que já passou e já tem evento foi agendada antes e o iOS já a entregou: não reagenda (ideia 227).
     const events = await repo.listEvents();
     const known = new Set(events.map((e) => e.id));
     const { window } = buildWindow(
       plan.departures.filter(
-        (d) => !boarded.has(`${d.tripId}|${d.serviceDate}`) && !(d.leaveAt < now && known.has(eventIdOf(d.alarmId, d.serviceDate))),
+        (d) => !boarded.has(`${d.tripId}|${d.serviceDate}`) && !left.has(`${d.tripId}|${d.serviceDate}`) && !(d.leaveAt < now && known.has(eventIdOf(d.alarmId, d.serviceDate))),
       ),
     );
 
     // O que o reagendamento não pode apagar: o "Adiar" ainda no futuro e o aviso de teste pendente. Ficam fora dos 50.
     const pending = await port.listScheduled();
     const snoozedIds = new Set(
-      events.filter((e) => e.state === "snoozed" && e.snoozedTo !== null && e.snoozedTo > now).map((e) => snoozeIdOf(e.id)),
+      events.filter((e) => e.state === "snoozed" && e.snoozedTo !== null && e.snoozedTo > now && !left.has(`${e.tripId}|${e.serviceDate}`)).map((e) => snoozeIdOf(e.id)),
     );
     const kept = pending.filter((p) => p.at > now && (snoozedIds.has(p.id) || isTestEvent(p.id)));
 
