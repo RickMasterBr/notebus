@@ -446,6 +446,8 @@ export const ptBR = {
   "toast.alarm_set.title": "Aviso marcado",
   "toast.alarm_set.body": "Saia às {{time}} para a linha {{line}}",
   "toast.alarm_cancelled.title": "Aviso cancelado",
+  "toast.alarm_passed.title": "O aviso de hoje já passou", // provisório
+  "toast.alarm_passed.body": "Você pode repetir o aviso em outros dias", // provisório
   "alarm.test_clock": "O relógio de teste está ligado: o aviso não é agendado", // provisório
   "toast.alarm_replaced": "Substituiu o aviso das {{time}} nas {{days}}", // provisório
   "alarm.repeat.title": "Repetir", // provisório

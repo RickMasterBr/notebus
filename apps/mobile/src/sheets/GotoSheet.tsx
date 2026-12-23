@@ -66,6 +66,7 @@ import { type Detent, activeSheet } from "./stack";
 import { useToast } from "../data/ToastProvider";
 import { useTestClock } from "../data/TestClockProvider";
 import { shouldAnnounceReplaced } from "../data/alarmReplacedNotice";
+import { discardPassedDraft } from "../data/passedAlarm";
 import { realNow } from "../data/clock";
 import { ensureAlarmPermission } from "../notifications/permission";
 import { expoPort } from "../notifications/expoPort";
@@ -152,6 +153,50 @@ export function GotoSheet({
   useEffect(() => {
     if (isTop) void loadAlarms();
   }, [isTop, loadAlarms]);
+
+  const mounted = useRef(true);
+  const [passedDraftId, setPassedDraftId] = useState<string | null>(null);
+  const passedDraftRef = useRef<string | null>(null);
+  const passedDraftOpenedRef = useRef(false);
+
+  useEffect(() => {
+    if (!passedDraftId) return;
+    const stillOpen = state.stack.some(
+      (entry) => entry.kind === "repeat" && entry.alarmId === passedDraftId,
+    );
+    if (stillOpen) {
+      passedDraftOpenedRef.current = true;
+      return;
+    }
+    if (!passedDraftOpenedRef.current) return;
+    const draftId = passedDraftId;
+    passedDraftRef.current = null;
+    passedDraftOpenedRef.current = false;
+    setPassedDraftId(null);
+    const db = getSharedDb();
+    if (!db) return;
+    void discardPassedDraft(sharedAlarms(db), draftId, realNow()).then((discarded) => {
+      if (discarded) {
+        requestReschedule();
+        if (mounted.current) void loadAlarms();
+      }
+    });
+  }, [passedDraftId, state.stack, loadAlarms]);
+
+  useEffect(() => {
+    return () => {
+      mounted.current = false;
+      const draftId = passedDraftRef.current;
+      passedDraftRef.current = null;
+      passedDraftOpenedRef.current = false;
+      if (!draftId) return;
+      const db = getSharedDb();
+      if (!db) return;
+      void discardPassedDraft(sharedAlarms(db), draftId, realNow()).then((discarded) => {
+        if (discarded) requestReschedule();
+      });
+    };
+  }, []);
 
   const [detent, setDetent] = useState<Detent>(START_INDEX);
   const [handleHeight, setHandleHeight] = useState(0);
@@ -435,29 +480,62 @@ export function GotoSheet({
       }
 
       // 2. Permissão
-      const ask = async () => {
-        const askCtrl = createAskController();
-        dispatch({
-          type: "push",
-          sheet: {
-            kind: "alarmIntro",
-            mode: "reason",
-            onResolve: (accepted: boolean) => askCtrl.resolve(accepted),
+      const allowed = async (): Promise<boolean> => {
+        const ask = async () => {
+          const askCtrl = createAskController();
+          dispatch({
+            type: "push",
+            sheet: {
+              kind: "alarmIntro",
+              mode: "reason",
+              onResolve: (accepted: boolean) => askCtrl.resolve(accepted),
+            },
+          });
+          return askCtrl.wait();
+        };
+        const perm = await ensureAlarmPermission(expoPort, { ask });
+        if (perm === "denied") {
+          dispatch({
+            type: "push",
+            sheet: { kind: "alarmIntro", mode: "denied" },
+          });
+          return false;
+        }
+        return perm === "granted";
+      };
+
+      if (card.leaveAtPassed) {
+        toast.show({
+          title: t("toast.alarm_passed.title"),
+          body: t("toast.alarm_passed.body"),
+          action: {
+            label: t("alarm.repeat.title"),
+            run: async () => {
+              if (!(await allowed()) || !mounted.current) return;
+              const wall = lisbonWallClock(instant);
+              const draft = await sharedAlarms(db).createAlarm(
+                alarmFromCard(card, trip, boardPos, wall.date),
+                realNow(),
+              );
+              if (!mounted.current) {
+                await discardPassedDraft(sharedAlarms(db), draft.id, realNow());
+                return;
+              }
+              passedDraftRef.current = draft.id;
+              passedDraftOpenedRef.current = false;
+              setPassedDraftId(draft.id);
+              dispatch({
+                type: "push",
+                sheet: { kind: "repeat", alarmId: draft.id },
+              });
+              await loadAlarms();
+            },
           },
         });
-        return askCtrl.wait();
-      };
-      const perm = await ensureAlarmPermission(expoPort, { ask });
-      if (perm === "denied") {
-        dispatch({
-          type: "push",
-          sheet: { kind: "alarmIntro", mode: "denied" },
-        });
         return;
       }
-      if (perm !== "granted") {
-        return;
-      }
+
+      if (!(await allowed())) return;
 
       // 3. Gravar
       const wall = lisbonWallClock(instant);
@@ -596,9 +674,13 @@ export function GotoSheet({
                   sheet: { kind: "repeat", alarmId: cardAlarm.id },
                 })
               }
-              style={({ pressed }) => [styles.repeatButton, pressedStyle(pressed)]}
+              style={({ pressed }) => [
+                styles.repeatButton,
+                { borderColor: colors.divider, borderWidth: 1 },
+                pressedStyle(pressed),
+              ]}
             >
-              <Text style={[type.body, { color: colors.textSecondary }]}>
+              <Text style={[type.label, { color: colors.text }]}>
                 {alarmSummary(cardAlarm.weekdays, cardAlarm.validTo)}
               </Text>
             </Pressable>
@@ -886,7 +968,8 @@ const styles = StyleSheet.create({
   repeatButton: {
     minHeight: minTouch,
     justifyContent: "center",
-    paddingHorizontal: space.xs,
+    paddingHorizontal: space.md,
+    borderRadius: radius.full,
   },
   cardMain: {
     flex: 1,
