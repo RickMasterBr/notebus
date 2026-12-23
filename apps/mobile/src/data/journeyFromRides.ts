@@ -13,7 +13,7 @@
  * Repetível: rodar duas vezes não cria nem muda nada.
  */
 import { and, desc, eq, gte, isNull, ne } from "drizzle-orm";
-import { newJourney, planDeadline, reducePlan, uuidv7, type JourneyEvent, type JourneyPlanEvent } from "@notebus/domain";
+import { newJourney, planDeadline, reducePlan, uuidv7, type JourneyEvent, type JourneyPlanEvent, type StopRef } from "@notebus/domain";
 import { inTransaction } from "../db/inTransaction";
 import { selectLive } from "../db/query";
 import { journey, journeyEvent, observation, patternStop, ride } from "../db/schema";
@@ -50,6 +50,16 @@ async function createFor(db: AnyDb, open: RideRow, now: number): Promise<boolean
   return true;
 }
 
+/** A paragem tocada, no percurso do embarque, quando a hora dela não casou com a tabela (descida tocada muito depois, D-578). */
+async function tappedStop(db: AnyDb, r: RideRow, stopId: string): Promise<StopRef | null> {
+  const boarding = await boardingOf(db, r);
+  if (!boarding) return null;
+  const ahead = (await selectLive(db, patternStop, and(eq(patternStop.patternId, boarding.patternId), eq(patternStop.stopId, stopId))))
+    .filter((s) => s.position > boarding.position)
+    .sort((a, b) => a.position - b.position)[0];
+  return ahead ? { patternStopId: ahead.id, position: ahead.position } : null;
+}
+
 /** O que a viagem diz sobre a Jornada a bordo dela: os eventos a aplicar (vazio = nada mudou). */
 async function eventsFor(db: AnyDb, r: RideRow | undefined, plan: JourneyPlan | null): Promise<JourneyEvent[]> {
   if (!r || r.deletedAt !== null) return [{ type: "gave_up_tap", atMs: r?.deletedAt ?? r?.updatedAt ?? 0 }];
@@ -59,6 +69,7 @@ async function eventsFor(db: AnyDb, r: RideRow | undefined, plan: JourneyPlan | 
   const alighting = (await selectLive(db, observation, eq(observation.id, r.alightingObservationId)).limit(1))[0];
   if (!alighting) return []; // descida apagada: a viagem logo reabre ou fecha de novo, a próxima rodada vê
   let stop = await stopRefOf(db, alighting.patternStopId);
+  if (!stop && !plan && alighting.matchStatus !== null) stop = await tappedStop(db, r, alighting.stopId);
   if (!stop && plan && alighting.matchStatus !== null) {
     // A dedução já rodou e não achou a paragem: com plano, a Jornada não pode ficar a bordo para sempre.
     if (alighting.stopId !== plan.alight.stopId) return [{ type: "ride_expired", atMs: alighting.observedAt }];

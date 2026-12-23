@@ -4,6 +4,7 @@
  *
  * Só entra o registro que a dedução ligou a uma passagem (`auto` ou `manual`, D-022): sem viagem, posição e desvio
  * gravados não há o que somar. "Vi passar" e descida contam como o embarque (D-073, Q-81 aberta: a descida entra).
+ * A descida tocada depois da hora vai marcada (`lateTap`) e a estatística a ignora (D-579).
  */
 import {
   type DayTypeCode,
@@ -11,6 +12,7 @@ import {
   type PassageRecord,
   type PassageTarget,
   dayTypeOf,
+  isLateAlightTap,
 } from "@notebus/domain";
 import { familyOfPattern } from "./continuity";
 import type { ObservationRow } from "./registro";
@@ -57,6 +59,7 @@ export function passageRecords(observations: readonly ObservationRow[], data: Sc
       matchStatus: o.matchStatus,
       mode: o.mode,
       kind: o.kind,
+      ...(isLateAlightTap(o) ? { lateTap: true } : {}),
     });
   }
   return out;
