@@ -40,6 +40,9 @@ import { mapLayerSpec } from "../data/mapLayers";
 import { waitForPositionFix } from "../data/mapLocate";
 import { buildMapPoints, collectStopsWithRecords, optionStopIdsOf } from "../data/mapPoints";
 import { type MapTapFeature, resolveMapTap } from "../data/mapTap";
+import { type CameraSpot, IDLE_CAMERA, regionSeen, RESTORE_MS, type WalkCamera, walkEnds, walkSettles, walkStarts } from "../data/walkCamera";
+import { onWalkFrame } from "../data/walkFrameRequest";
+import { walkLayerSpec, type WalkRoute } from "../data/walkRoute";
 import {
   canStartMapOpening,
   createMapStarter,
@@ -60,6 +63,7 @@ import { elevation, minTouch, radius, space, useTheme } from "../theme";
 import { TargetGlyph } from "../ui/Glyphs";
 import type { MapOpening } from "@notebus/domain";
 import { pressedStyle } from "../ui/pressed";
+import { useWalkRoute } from "./useWalkRoute";
 
 /** A faixa vermelha cobre 28 pt no topo (mais safe area). */
 const BANNER_BAND = 28;
@@ -69,6 +73,16 @@ const HOME_SHEET_CAMERA_INSET_RATIO = 0.4;
 
 /** Recuo inferior da câmera para a folha do Ponto (StopSheet, limite de 40% em SMALL_MAX_SHARE). */
 const STOP_SHEET_CAMERA_INSET_RATIO = 0.4;
+
+/** O mesmo recuo com a gaveta do Início no médio (50%): a vista "a pé" não fica atrás dela. */
+const HOME_SHEET_MEDIUM_INSET_RATIO = 0.5;
+
+/** O que se vê no mapa, lido do evento na hora; `null` se o evento vier incompleto. */
+function cameraSpotOf(view: ViewStateChangeEvent | undefined): CameraSpot | null {
+  const bounds = view?.bounds;
+  if (!bounds || bounds.length !== 4 || !bounds.every(Number.isFinite)) return null;
+  return { bounds: [bounds[0], bounds[1], bounds[2], bounds[3]], bearing: view.bearing ?? 0, pitch: view.pitch ?? 0 };
+}
 
 export function MapBackdrop() {
   const theme = useTheme();
@@ -95,6 +109,7 @@ export function MapBackdrop() {
   const cameraRef = useRef<CameraRef>(null);
   const [opening, setOpening] = useState<MapOpening | null>(null);
   const [failed, setFailed] = useState(false);
+  const [mapLoaded, setMapLoaded] = useState(false);
 
   useEffect(() => {
     setMapVisible(mapShownForOffer(failed, opening !== null));
@@ -253,6 +268,67 @@ export function MapBackdrop() {
     setFailed(false);
   }, [theme.name]);
 
+  // A vista "a pé" (D-572, D-577): a reta até o lugar e a câmera que enquadra os dois. Sem ela, nada daqui muda o mapa.
+  const walk = useWalkRoute();
+  const walkLayers = useMemo(() => walkLayerSpec(colors), [colors]);
+  const walkCamera = useRef<WalkCamera>(IDLE_CAMERA);
+  const walkFramedRef = useRef<string | null>(null);
+  const walkSettleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(walkSettleTimer.current), []);
+  // Com a folha de um ponto ou de uma linha aberta, a câmera é dela.
+  const mapSheetOpen = topSheet?.kind === "stop" || topSheet?.kind === "lineDetail";
+  const homeAtSmall = state.detent === 0;
+
+  const frameWalk = useCallback(
+    (route: WalkRoute, bottomRatio: number) => {
+      if (DIAG_SCROLL) recordDiagEvent(`a pe enquadra de=${route.source} fundo=${bottomRatio}`);
+      const side = minTouch + space.md;
+      cameraRef.current?.fitBounds(route.bounds, {
+        padding: { top: insets.top + bannerOffset + space.xl, left: side, right: side, bottom: Math.round(window.height * bottomRatio) + space.md },
+        duration: reduceMotion ? 0 : 800,
+      });
+    },
+    [insets.top, bannerOffset, window.height, reduceMotion],
+  );
+
+  useEffect(() => {
+    if (!mapLoaded) {
+      walkFramedRef.current = null; // mapa novo: enquadra de novo quando carregar
+      return;
+    }
+    if (walk) {
+      if (walkCamera.current.phase !== "walking") walkCamera.current = walkStarts(walkCamera.current);
+      // Enquadra ao começar e quando a reta passa a sair de outro lugar; no resto do tempo a câmera é da pessoa.
+      const key = `${walk.journeyId} ${walk.source}`;
+      if (mapSheetOpen || walkFramedRef.current === key) return;
+      walkFramedRef.current = key;
+      frameWalk(walk, homeAtSmall ? HOME_SHEET_CAMERA_INSET_RATIO : HOME_SHEET_MEDIUM_INSET_RATIO);
+      return;
+    }
+    if (walkCamera.current.phase !== "walking" || mapSheetOpen || opening === null) return;
+    walkFramedRef.current = null;
+    walkCamera.current = walkEnds(walkCamera.current);
+    clearTimeout(walkSettleTimer.current);
+    walkSettleTimer.current = setTimeout(() => {
+      walkCamera.current = walkSettles(walkCamera.current);
+    }, RESTORE_MS);
+    const before = walkCamera.current.before;
+    if (DIAG_SCROLL) recordDiagEvent(`a pe terminou volta=${before ? "camera" : "abertura"}`);
+    const duration = reduceMotion ? 0 : 800;
+    if (before) cameraRef.current?.fitBounds(before.bounds, { bearing: before.bearing, pitch: before.pitch, duration });
+    else cameraRef.current?.flyTo({ center: [opening.point.lon, opening.point.lat], zoom: 14, padding: { bottom: homeSheetInset }, duration });
+  }, [walk, mapLoaded, mapSheetOpen, homeAtSmall, opening, frameWalk, reduceMotion, homeSheetInset]);
+
+  // Tocar no cartão "A pé" enquadra de novo, com a gaveta já embaixo.
+  useEffect(() => {
+    if (!walk || !mapLoaded) return;
+    return onWalkFrame(() => frameWalk(walk, HOME_SHEET_CAMERA_INSET_RATIO));
+  }, [walk, mapLoaded, frameWalk]);
+
+  useEffect(() => {
+    if (failed) setMapLoaded(false);
+  }, [failed]);
+
   const lastSavedRef = useRef<number>(0);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const currentZoomRef = useRef<number>(14);
@@ -261,6 +337,9 @@ export function MapBackdrop() {
     if (typeof e.nativeEvent?.zoom === "number") {
       currentZoomRef.current = e.nativeEvent.zoom;
     }
+    const seen = regionSeen(walkCamera.current, cameraSpotOf(e.nativeEvent), e.nativeEvent?.userInteraction === true);
+    walkCamera.current = seen.camera;
+    if (!seen.save) return; // na vista "a pé" o centro do mapa diria onde a pessoa anda
     const center = e.nativeEvent?.center;
     if (!center || !Array.isArray(center) || center.length < 2) return;
     const [lon, lat] = center;
@@ -455,6 +534,7 @@ export function MapBackdrop() {
           logo={false}
           doubleTapZoom={false}
           onDidFailLoadingMap={() => setFailed(true)}
+          onDidFinishLoadingMap={() => setMapLoaded(true)}
           onRegionDidChange={handleRegionDidChange}
           onPress={handleMapPress}
         >
@@ -477,6 +557,13 @@ export function MapBackdrop() {
               <Layer key={layer.id} {...(layer as LayerProps)} />
             ))}
           </GeoJSONSource>
+          {walk ? (
+            <GeoJSONSource id="walk-route" data={walk.geojson}>
+              {walkLayers.map((layer) => (
+                <Layer key={layer.id} {...(layer as unknown as LayerProps)} />
+              ))}
+            </GeoJSONSource>
+          ) : null}
           {permission === "granted" ? <UserLocation /> : null}
         </Map>
       </View>
