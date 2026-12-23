@@ -35,7 +35,7 @@ const memoryBackups = (): BackupStore => ({ create: async () => {}, restore: asy
 
 describe("migração 0006: a Jornada no banco", () => {
   it("é a sétima migração: cria journey, journey_event, stop_visit, shadow_guess e acrescenta origin e uncertainty_s em observation", () => {
-    expect(migrations).toHaveLength(7);
+    expect(migrations).toHaveLength(8);
     const statements = migrations[6]!.sql.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
     const created = statements.filter((s) => s.startsWith("CREATE TABLE")).map((s) => /^CREATE TABLE `(\w+)`/.exec(s)![1]);
     expect(created.sort()).toEqual(["journey", "journey_event", "shadow_guess", "stop_visit"]);
@@ -53,7 +53,7 @@ describe("migração 0006: a Jornada no banco", () => {
     );
     const before = conn.all("SELECT * FROM observation");
 
-    const result = await migrate(migrations);
+    const result = await migrate(migrations.slice(0, 7));
 
     expect(result).toMatchObject({ status: "migrated", from: 6, to: 7 });
     expect(await conn.userVersion()).toBe(7);

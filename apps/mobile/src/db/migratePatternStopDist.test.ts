@@ -24,7 +24,7 @@ function setup() {
 
 describe("migração 0005, pattern_stop_dist", () => {
   it("é a sexta migração e só cria pattern_stop_dist e seus índices únicos", () => {
-    expect(migrations).toHaveLength(7);
+    expect(migrations).toHaveLength(8);
     const statements = migrations[5]!.sql.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
     expect(statements.filter((s) => s.startsWith("CREATE TABLE"))).toHaveLength(1);
     expect(statements[0]).toMatch(/^CREATE TABLE `pattern_stop_dist`/);

@@ -187,6 +187,17 @@ export const patternStopDist = sqliteTable(
   (t) => [unique("pattern_stop_dist_pattern_stop").on(t.patternStopId)],
 );
 
+/** Traçado de um percurso (D-493): os vértices `[lat, lon]` na ordem do percurso, um por percurso. Oficial, fora do backup. */
+export const patternShape = sqliteTable(
+  "pattern_shape",
+  {
+    ...officialCommon(),
+    patternId: text("pattern_id").notNull(),
+    points: text("points_json", { mode: "json" }).$type<[lat: number, lon: number][]>().notNull(),
+  },
+  (t) => [unique("pattern_shape_pattern").on(t.patternId)],
+);
+
 export const stopTime = sqliteTable("stop_time", {
   ...officialCommon(),
   tripId: text("trip_id").notNull(),
@@ -402,7 +413,7 @@ export const setting = sqliteTable("setting", {
 /** Todas as tabelas, na ordem do plano. */
 export const tables = {
   network, dataset, stop, line, pattern, patternStop,
-  dayType, holiday, dateOverride, season, timetable, trip, tripDayType, tripDate, patternStopDist, stopTime, frequency, frequencyDayType,
+  dayType, holiday, dateOverride, season, timetable, trip, tripDayType, tripDate, patternStopDist, patternShape, stopTime, frequency, frequencyDayType,
   observation, ride, journey, journeyEvent, stopVisit, shadowGuess,
   place, walkTime, route, option, setting,
   departureAlarm, alarmEvent,

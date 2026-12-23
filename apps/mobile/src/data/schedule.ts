@@ -5,13 +5,13 @@
  * feriado e o interruptor dos municipais (E-08); as gravações do bloco 1 pedem nova leitura (`useScheduleReload`).
  */
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
-import { DOMAIN_CONFIG, clampMargin } from "@notebus/domain";
-import type { CalendarData, DayTypeCode, DomainConfig, PatternData, ScheduleData, TripData } from "@notebus/domain";
+import { DOMAIN_CONFIG, buildPatternTrack, clampMargin } from "@notebus/domain";
+import type { CalendarData, DayTypeCode, DomainConfig, PatternData, PatternTrack, ScheduleData, TripData } from "@notebus/domain";
 import { INCLUDE_MUNICIPAL_KEY, MARGIN_KEY } from "../db/preferences";
 import { selectLive } from "../db/query";
 import { familyOfOfficialKey } from "./continuity";
 import {
-  dateOverride, dayType, holiday, line, pattern, patternStop, patternStopDist, season, setting, stop, stopTime, timetable, trip, tripDate, tripDayType,
+  dateOverride, dayType, holiday, line, pattern, patternShape, patternStop, patternStopDist, season, setting, stop, stopTime, timetable, trip, tripDate, tripDayType,
 } from "../db/schema";
 
 type AnyDb = BaseSQLiteDatabase<"sync" | "async", any, any>;
@@ -43,6 +43,8 @@ export interface ScheduleSnapshot {
   stopNames: Map<string, string>;
   /** Vigência dos quadros de cada percurso (id → `validFrom`/`validTo`); ausente = sem dado, vale o percurso guardado. */
   patternQuadros?: Map<string, { validFrom: string; validTo: string | null }[]>;
+  /** Traçado de cada percurso com a distância acumulada (D-493), na escala de `stopDistances`; percurso sem traçado não aparece. */
+  patternTracks?: Map<string, PatternTrack>;
 }
 
 /** Chave de `ScheduleSnapshot.patternStopIds`. */
@@ -56,7 +58,7 @@ export function configWithMargin(margin: number | undefined): DomainConfig | und
 }
 
 export async function loadSchedule(db: AnyDb): Promise<ScheduleSnapshot> {
-  const [dayTypes, holidays, overrides, seasons, timetables, trips, tripDays, tripDates, stopTimes, patternStops, patterns, lines, stops, settings, patternDists] =
+  const [dayTypes, holidays, overrides, seasons, timetables, trips, tripDays, tripDates, stopTimes, patternStops, patterns, lines, stops, settings, patternDists, shapes] =
     await Promise.all([
       selectLive(db, dayType),
       selectLive(db, holiday),
@@ -73,6 +75,7 @@ export async function loadSchedule(db: AnyDb): Promise<ScheduleSnapshot> {
       selectLive(db, stop),
       selectLive(db, setting),
       selectLive(db, patternStopDist),
+      selectLive(db, patternShape),
     ]);
 
   const codeOf = new Map<string, DayTypeCode>();
@@ -116,6 +119,13 @@ export async function loadSchedule(db: AnyDb): Promise<ScheduleSnapshot> {
       rec[ps.position] = m;
       distancesByPattern.set(ps.patternId, rec);
     }
+  }
+
+  // Traçado na escala das paragens: termina na distância da última (sem distâncias, fica a soma crua dos vértices).
+  const patternTracks = new Map<string, PatternTrack>();
+  for (const s of shapes) {
+    const dists = distancesByPattern.get(s.patternId);
+    patternTracks.set(s.patternId, buildPatternTrack(s.points, dists && Math.max(...Object.values(dists))));
   }
 
   const tripData: TripData[] = [];
@@ -195,6 +205,7 @@ export async function loadSchedule(db: AnyDb): Promise<ScheduleSnapshot> {
       return { id: p.id, ...(family !== undefined ? { family } : {}), stops: stopsByPattern.get(p.id) ?? [] };
     }),
     patternQuadros,
+    patternTracks,
     trips: tripData,
     patternLine,
     patternLineId,
