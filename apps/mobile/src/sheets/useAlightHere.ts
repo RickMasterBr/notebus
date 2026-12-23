@@ -28,11 +28,13 @@ export function useAlightHere(card: TripCardModel | null, row: AlightRow | null,
     let ok = false;
     try {
       const tapNow = clock();
-      const time = alightRecordTime({
+      const recorded = alightRecordTime({
         expectedMinute: row.minute,
         nowMinute: serviceMinuteOn(card.trip.serviceDate, tapNow),
+        tripOpen: true,
         now: tapNow,
       });
+      const time = { ...recorded, at: tapNow };
       ok = await alight(card, row, time);
       if (!ok) return;
       const ride = rides.find((r) => r.id === card.rideId);

@@ -85,11 +85,14 @@ export interface RegistroValue {
     previous: ({ rideId: string } & PreviousRideChoice) | null,
     tapAt: number,
   ) => Promise<BoardOverResult | null>;
-  /** "Desci aqui" numa paragem da lista. Devolve `true` se a descida foi gravada. */
+  /**
+   * "Desci aqui" numa paragem da lista. Devolve `true` se a descida foi gravada. `at` é o instante do toque, o mesmo de
+   * `alightRecordTime`: a hora gravada igual à do toque é o que diz que a descida foi tocada depois (D-579).
+   */
   alight: (
     card: TripCardModel,
     row: AlightRow,
-    opts?: { observedAt: number; mode: "live" | "later" },
+    opts?: { observedAt: number; mode: "live" | "later"; at: number },
   ) => Promise<boolean>;
   /** Descida anotada depois (D-414, D-418). */
   alightLater: (input: {
@@ -98,6 +101,7 @@ export interface RegistroValue {
     patternId: string;
     position: number;
     observedAt: number;
+    mode?: "live" | "later";
     at?: number;
   }) => Promise<AlightResult>;
   undoAlightLater: (token: AlightToken) => Promise<void>;
@@ -701,11 +705,11 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
     async (
       card: TripCardModel,
       row: AlightRow,
-      opts?: { observedAt: number; mode: "live" | "later" },
+      opts?: { observedAt: number; mode: "live" | "later"; at: number },
     ): Promise<boolean> => {
       if (!card.trip) return false;
       const trip = card.trip;
-      const at = nowRef.current();
+      const at = opts?.at ?? nowRef.current();
       const gps = fixForRecord(positionRef.current.getFix(), realNow());
       const attempt = async (): Promise<boolean> => {
         let result: Awaited<ReturnType<typeof registro.alight>>;
@@ -769,6 +773,7 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
       patternId: string;
       position: number;
       observedAt: number;
+      mode?: "live" | "later";
       at?: number;
     }): Promise<AlightResult> => {
       const at = input.at ?? nowRef.current();

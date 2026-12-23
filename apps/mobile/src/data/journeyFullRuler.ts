@@ -37,7 +37,7 @@ export function journeyFullRuler(input: { journey: JourneyNow | null; moment: Jo
   const from = Math.min(you, plan.early) - REACH;
   const showNow = now >= from;
   const records = input.records
-    .filter((r) => r.tripId === plan.tripId && r.position === plan.board.position)
+    .filter((r) => r.tripId === plan.tripId && r.position === plan.board.position && !r.lateTap)
     .map((r) => plan.scheduledAt + r.deviation * MIN)
     .filter((at) => at >= plan.early - REACH && at <= plan.until + REACH);
   return {

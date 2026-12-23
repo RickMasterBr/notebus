@@ -98,7 +98,7 @@ export async function applyEvents(db: AnyDb, row: JourneyRow, events: readonly J
 export async function applyPlanEvent(db: AnyDb, row: JourneyRow, event: JourneyPlanEvent, now: number, over: { rideId?: string | null; byRideId?: string } = {}): Promise<Journey> {
   const next = reducePlan(await journeyOfRow(db, row), event);
   await logEvent(db, row.id, event, now, over.byRideId);
-  await db.update(journey).set({ ...columnsOf(next), ...("rideId" in over ? { rideId: over.rideId } : {}), updatedAt: now }).where(eq(journey.id, row.id));
+  await db.update(journey).set({ ...columnsOf(next), ...("rideId" in over ? { rideId: over.rideId } : {}), ...(event.type === "alighting_undone" ? { closedAt: null } : {}), updatedAt: now }).where(eq(journey.id, row.id));
   return next;
 }
 

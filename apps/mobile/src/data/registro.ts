@@ -76,7 +76,8 @@ export interface BoardToken {
 export type PreviousRideChoice =
   | { choice: "conferir" }
   | { choice: "dispensar" }
-  | { choice: "descida"; stopId: string; patternId: string; position: number };
+  /** `mode`: `later` quando a descida é tocada mais de 5 min depois da hora esperada (`alightRecordTime`, D-579). */
+  | { choice: "descida"; stopId: string; patternId: string; position: number; mode?: "live" | "later" };
 
 /** O Desfazer do `boardOver`: o que o embarque novo fez e o que foi feito à viagem anterior. */
 export type BoardOverToken = BoardToken & {
@@ -315,6 +316,7 @@ export function createRegistro(db: AnyDb, deps: RegistroDeps) {
             await db.update(ride).set({ deletedAt: at, updatedAt: at }).where(eq(ride.id, prevRide.id));
           } else if (previous.choice === "descida" && alight && prevBoarding) {
             // A descida entra como o `alight`: `alighted` na paragem escolhida e o `ride` anterior fecha.
+            const mode = previous.mode ?? "live";
             await db.insert(observation).values({
               id: alight.observationId,
               createdAt: at,
@@ -325,10 +327,10 @@ export function createRegistro(db: AnyDb, deps: RegistroDeps) {
               observedAt: at,
               observedEndAt: null,
               kind: "alighted",
-              mode: "live",
+              mode,
               rideId: prevRide.id,
               recordedAt: at,
-              ...gpsColumns("live", null),
+              ...gpsColumns(mode, null),
             });
             await db
               .update(ride)
@@ -466,8 +468,9 @@ export function createRegistro(db: AnyDb, deps: RegistroDeps) {
 
   /**
    * "Onde você desceu?" depois de a viagem fechar (D-414, D-418): grava a descida numa viagem `closed` sem descida, com a
-   * hora escolhida (modo `later`), e liga a viagem a ela **sem reabrir**. Mesmo invariante 5 do `alight`; o problema
-   * volta antes de gravar.
+   * hora escolhida, e liga a viagem a ela **sem reabrir**. `mode` é o de `alightRecordTime`: `live` até 5 min depois da
+   * hora esperada (D-579 só tira da média o que passa disso); sem ele, `later`. Mesmo invariante 5 do `alight`; o
+   * problema volta antes de gravar.
    */
   function alightLater(input: {
     rideId: string;
@@ -475,6 +478,7 @@ export function createRegistro(db: AnyDb, deps: RegistroDeps) {
     patternId: string;
     position: number;
     observedAt: number;
+    mode?: "live" | "later";
     at: number;
   }): Promise<AlightResult> {
     return enqueue(async (): Promise<AlightResult> => {
@@ -494,6 +498,7 @@ export function createRegistro(db: AnyDb, deps: RegistroDeps) {
       if (problem) return { ok: false, problem };
 
       const observationId = newId(input.at);
+      const mode = input.mode ?? "later";
       await inTransaction(db, async () => {
         await db.insert(observation).values({
           id: observationId,
@@ -505,10 +510,10 @@ export function createRegistro(db: AnyDb, deps: RegistroDeps) {
           observedAt: input.observedAt,
           observedEndAt: null,
           kind: "alighted",
-          mode: "later",
+          mode,
           rideId: row.id,
           recordedAt: input.at,
-          ...gpsColumns("later", null),
+          ...gpsColumns(mode, null),
         });
         await db.update(ride).set({ alightingObservationId: observationId, updatedAt: input.at }).where(eq(ride.id, row.id));
       });

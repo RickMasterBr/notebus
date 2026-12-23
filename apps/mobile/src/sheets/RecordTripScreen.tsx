@@ -151,7 +151,7 @@ export function RecordTripScreen({
       if (!card?.trip || !ride) return;
       const tapNow = clock();
       const nowMinute = serviceMinuteOn(card.trip.serviceDate, tapNow);
-      const { observedAt } = alightRecordTime({
+      const { observedAt, mode } = alightRecordTime({
         expectedMinute: row.minute,
         nowMinute,
         now: tapNow,
@@ -163,6 +163,7 @@ export function RecordTripScreen({
         patternId: card.trip.patternId,
         position: row.position,
         observedAt,
+        mode,
         at: tapNow,
       });
 

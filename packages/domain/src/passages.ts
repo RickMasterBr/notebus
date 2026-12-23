@@ -119,6 +119,21 @@ export interface PassageRecord {
   matchStatus: MatchStatus;
   mode: "live" | "later" | "memory";
   kind: "boarded" | "passed" | "alighted";
+  /** Descida tocada depois da hora (`isLateAlightTap`): fica no caderno e não entra na estatística (D-579). */
+  lateTap?: boolean;
+}
+
+/** O que diz se uma descida foi tocada depois da hora: o fato gravado, sem a dedução. */
+export type LateAlightInput = Pick<PassageRecord, "kind" | "mode" | "observedAt"> & { recordedAt: number };
+
+/**
+ * Descida tocada mais de 5 min depois da hora esperada e gravada com a hora do toque (D-578): diz quando o usuário tocou,
+ * não quando o ônibus passou, então não ensina horário nem duração (D-579). É a única descida `later` com a hora igual à do
+ * toque: hora corrigida à mão (`modeFor`) e hora esperada ("Onde você desceu?", D-418) são `later` com a hora diferente, e
+ * ensinam como sempre.
+ */
+export function isLateAlightTap(o: LateAlightInput): boolean {
+  return o.kind === "alighted" && o.mode === "later" && o.observedAt === o.recordedAt;
 }
 
 /** A passagem cujo horário se quer, para a escolha do nível (P-04 §3.1). Obrigatória quando há registros. */
@@ -215,7 +230,8 @@ function levelsOf(target: PassageTarget, records: readonly PassageRecord[]): Rec
 
 /**
  * A estatística do horário esperado sobre o desvio (E-03 §3.4, P-04 §3, D-120):
- * - só `auto` e `manual` entram (D-022); "vi passar" pesa igual a "embarquei" (D-073);
+ * - só `auto` e `manual` entram (D-022); "vi passar" pesa igual a "embarquei" (D-073); descida tocada depois da hora não
+ *   entra em nenhum nível (`lateTap`, D-579);
  * - usa o nível mais específico com dados; peso = `recordWeight` (recência × vigência × "de memória");
  * - centro = `(n · mediana_local + k · mediana_acima) / (n + k)`, `n` = soma dos pesos (D-120), medianas ponderadas
  *   (`weightedQuantile` com q = 0,5), `mediana_acima` = a do nível seguinte (0 acima do percurso);
@@ -231,7 +247,7 @@ export function estimateDeviation(
   now: number,
   config: DomainConfig = DOMAIN_CONFIG,
 ): DeviationEstimate {
-  const accepted = records.filter((r) => r.matchStatus === "auto" || r.matchStatus === "manual");
+  const accepted = records.filter((r) => (r.matchStatus === "auto" || r.matchStatus === "manual") && !r.lateTap);
   const levels = levelsOf(target, accepted);
   const weigh = (rs: PassageRecord[]): Weighted[] =>
     rs.map((r) => ({ value: r.deviation, weight: recordWeight(r, now, target.validFrom, config), observedAt: r.observedAt }));

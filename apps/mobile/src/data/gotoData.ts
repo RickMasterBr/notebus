@@ -7,7 +7,7 @@
  * Regras:
  * - `walkToBoard`: walk_time entre ponto físico do embarque e lugar de origem do trajeto. Par sem walk_time: { min: 0, max: null }.
  * - `walkAfterAlight`: walk_time entre ponto físico da descida e lugar de destino do trajeto. Par sem walk_time: { min: 0, max: null }.
- * - `rideMinutes`: para cada ride fechado cujos embarque e descida foram nas mesmas pattern_stop da opção, diferença em minutos entre descida e embarque (apenas auto ou manual).
+ * - `rideMinutes`: para cada ride fechado cujos embarque e descida foram nas mesmas pattern_stop da opção, diferença em minutos entre descida e embarque (apenas auto ou manual; descida tocada depois da hora fica de fora, D-579).
  * - `records`: registros da linha via passageRecords.
  * - Dia de serviço: o de hoje no fuso da rede (`lisbonWallClock(now).date`), como na D-158.
  * - Opção a pé vira WalkOption com walkMinutes.
@@ -15,6 +15,7 @@
 import {
   dayTypeOf,
   displayCenter,
+  isLateAlightTap,
   lisbonWallClock,
   tripsRunningOn,
   type BusOption,
@@ -134,6 +135,7 @@ export function buildGotoInputFromSources(
       if (!bObs || !aObs || bObs.deletedAt !== null || aObs.deletedAt !== null) continue;
       if (bObs.matchStatus !== "auto" && bObs.matchStatus !== "manual") continue;
       if (aObs.matchStatus !== "auto" && aObs.matchStatus !== "manual") continue;
+      if (isLateAlightTap(aObs)) continue; // a hora é a do toque, não a da chegada (D-579)
       if (
         bObs.patternStopId !== null && aObs.patternStopId !== null &&
         passagePositionIn(schedule, bObs.patternStopId, pattern) === boardPosition &&

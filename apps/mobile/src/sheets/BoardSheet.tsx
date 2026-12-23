@@ -19,9 +19,10 @@ import { useRecentStops } from "../data/RecentStopsProvider";
 import { useRegistro } from "../data/RegistroProvider";
 import { useSchedule } from "../data/ScheduleProvider";
 import { buildAlightList } from "../data/alightList";
+import { alightRecordTime } from "../data/alightTime";
 import { type BoardChoice, boardChoices, relativeMinutes, suggestStop } from "../data/boardChoices";
 import { type BoardOverOption, boardOverOptions, boardStep } from "../data/boardOverFlow";
-import { type AlightRow } from "../data/rideView";
+import { type AlightRow, serviceMinuteOn } from "../data/rideView";
 import { clockText } from "../data/stopCard";
 import { confidenceText } from "../data/stopCardText";
 import { useNowTick } from "../data/useNowTick";
@@ -266,6 +267,13 @@ export function BoardSheet({ id, stopId: initialStopId }: { id: number; stopId: 
     setBusyState(true);
     setError(null);
 
+    const { trip } = registro.tripCard;
+    const { mode } = alightRecordTime({
+      expectedMinute: row.minute,
+      nowMinute: serviceMinuteOn(trip.serviceDate, step.tapAt),
+      tripOpen: true,
+      now: step.tapAt,
+    });
     const res = await registro.boardOver(
       step.stopId,
       activeChoice,
@@ -273,8 +281,9 @@ export function BoardSheet({ id, stopId: initialStopId }: { id: number; stopId: 
         rideId: registro.tripCard.rideId,
         choice: "descida",
         stopId: row.stopId,
-        patternId: registro.tripCard.trip.patternId,
+        patternId: trip.patternId,
         position: row.position,
+        mode,
       },
       step.tapAt,
     );
