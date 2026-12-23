@@ -6,10 +6,15 @@
 import { useEffect } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
+import type { FullRuler } from "../data/journeyFullRuler";
+import type { JourneyStopsView } from "../data/journeyStops";
 import type { JourneyButton, JourneyButtonId, JourneyCardView } from "../data/journeyView";
+import { buttonPlaces } from "../data/tapGuard";
 import { t } from "../i18n";
 import { minTouch, motion, radius, space, type, useTheme } from "../theme";
 import { LineBadge } from "./LineBadge";
+import { RulerDetails } from "./RulerDetails";
+import { StopLine, StopRows } from "./StopLine";
 import { TimeRuler } from "./TimeRuler";
 import { pressedStyle } from "./pressed";
 import { AX_FONT_SCALE, shouldStackTripButtons } from "./stackFontScale";
@@ -43,26 +48,37 @@ export function JourneyCard({
   lineColor,
   onButton,
   onOpen,
+  stops = null,
+  full = false,
+  fullRuler = null,
 }: {
   card: JourneyCardView;
   /** `null` = sem selo no título. */
   lineCode: string | null;
   lineColor: string;
   onButton: (id: JourneyButtonId) => void;
-  /** Tocar no cartão; sem a prop, o cartão não é um botão (a tela cheia chega no `v1-e4-12`). */
+  /** Tocar no cartão abre a tela cheia; nela, sem a prop, o cartão não é um botão. */
   onOpen?: () => void;
+  /** A bordo: a linha de paragens (no Início) ou as quatro linhas (na tela cheia). */
+  stops?: JourneyStopsView | null;
+  /** A tela cheia: as quatro linhas, os detalhes da Régua, "Não embarquei" e "Dispensar". */
+  full?: boolean;
+  fullRuler?: FullRuler | null;
 }) {
   const { colors } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const stacked = shouldStackTripButtons(fontScale);
+  const inner = width - 2 * space.md - 2 * PAD;
+  const drawn = fontScale < AX_FONT_SCALE;
+  const ruler = fullRuler?.ruler ?? card.ruler;
 
-  // D-050: a mudança de momento é falada uma vez; a do minuto, não.
+  // D-050: a mudança de momento é falada uma vez; a do minuto, não. Quem fala é o cartão do Início, que fica por baixo da tela cheia.
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility([card.title, card.phrase].filter(Boolean).join(". "));
+    if (!full) AccessibilityInfo.announceForAccessibility([card.title, card.phrase].filter(Boolean).join(". "));
   }, [card.moment]);
 
   const action = (button: JourneyButton) => <ActionButton key={button.id} button={button} onPress={() => onButton(button.id)} />;
-  useCardHold(card.moment);
+  useCardHold(buttonPlaces(card, full && stops ? stops.collapsed : null));
   const head = (
     <>
       <View style={styles.titleRow}>
@@ -82,7 +98,9 @@ export function JourneyCard({
         </View>
       ) : null}
       {/* Do AX4 em diante a Régua não cabe com os nomes: fica o texto, e o VoiceOver lê as horas dela no cartão. */}
-      {card.ruler && fontScale < AX_FONT_SCALE ? <TimeRuler ruler={card.ruler} lineColor={lineColor} width={width - 2 * space.md - 2 * PAD} /> : null}
+      {ruler && drawn ? <TimeRuler ruler={ruler} lineColor={lineColor} width={inner} /> : null}
+      {fullRuler ? <RulerDetails full={fullRuler} width={inner} marks={drawn} /> : null}
+      {stops && !full && drawn ? <StopLine stops={stops} lineCode={lineCode} lineColor={lineColor} width={inner} /> : null}
     </>
   );
 
@@ -103,15 +121,23 @@ export function JourneyCard({
           {head}
         </View>
       )}
+      {stops && full ? <StopRows rows={stops.collapsed} lineColor={lineColor} onMore={() => guarded(() => onButton("choose_alight"))} /> : null}
       <View style={styles.actions}>
         {card.buttons.filter((button) => button.primary).map(action)}
         <View style={styles.others}>{card.buttons.filter((button) => !button.primary).map(action)}</View>
       </View>
+      {full && card.fullOnly.length > 0 ? (
+        <View style={styles.others}>
+          {card.fullOnly.map((button) => (
+            <ActionButton key={button.id} button={button} small onPress={() => onButton(button.id)} />
+          ))}
+        </View>
+      ) : null}
     </Animated.View>
   );
 }
 
-function ActionButton({ button, onPress }: { button: JourneyButton; onPress: () => void }) {
+function ActionButton({ button, onPress, small = false }: { button: JourneyButton; onPress: () => void; small?: boolean }) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -120,7 +146,7 @@ function ActionButton({ button, onPress }: { button: JourneyButton; onPress: () 
       onPress={() => guarded(onPress)}
       style={({ pressed }) => [styles.button, button.primary && [styles.primary, { backgroundColor: colors.accent }], pressedStyle(pressed)]}
     >
-      <Text style={button.primary ? [type.bodyStrong, { color: colors.onAccent }] : [type.subtitle, { color: colors.tripAccent }]}>{button.label}</Text>
+      <Text style={button.primary ? [type.bodyStrong, { color: colors.onAccent }] : [small ? type.caption : type.subtitle, { color: small ? colors.tripText2 : colors.tripAccent }]}>{button.label}</Text>
     </Pressable>
   );
 }
