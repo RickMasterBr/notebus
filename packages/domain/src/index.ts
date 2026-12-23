@@ -182,5 +182,13 @@ export type {
   Step as JourneyStep,
   StopRef,
 } from "./journey";
+export { DETECTION_CONFIG } from "./detectionConfig";
+export type { DetectionConfig } from "./detectionConfig";
+export { buildRoute } from "./trackProjection";
+export type { Crossing, Route, RouteStop } from "./trackProjection";
+export { passagesToCommit, tripWindow } from "./journeyGates";
+export type { TrackPointFix, Tracker, TripWindow, TripWindowsAt, VehicleEvidence } from "./journeyGates";
+export { DETECTION_OFF, EMPTY_OBSERVATION, isTransitionLive, observe, shadowFor, stepJourney } from "./detection";
+export type { Candidate, DetectionPosition, DetectionSetting, Guess, Observation, ObservationStep, Watch } from "./detection";
 export { readyToEnable, scoreShadow } from "./shadow";
 export type { ManualFact, ShadowGuess, ShadowScore } from "./shadow";
