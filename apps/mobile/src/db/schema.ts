@@ -296,6 +296,12 @@ export const journey = sqliteTable("journey", {
   arrivedAt: integer("arrived_at"),
   rideId: text("ride_id"),
   prevJson: text("prev_json"), // a fotografia que o "Desfazer" repõe
+  // O "Vou neste" (E4-3, D-564): vazios na Jornada que nasceu do embarque.
+  tripId: text("trip_id"), // a viagem planejada, para o aviso dela calar
+  serviceDate: text("service_date"), // YYYY-MM-DD
+  planJson: text("plan_json"), // a fotografia do plano (`data/journeyPlan.ts`)
+  arrivalEstimated: integer("arrival_estimated", { mode: "boolean" }).notNull().default(false),
+  closedAt: integer("closed_at"), // o "Fechar" da Concluída
 });
 
 /** O diário da máquina: cada mudança de estado. Diagnóstico e reprocessamento; fora do backup. */

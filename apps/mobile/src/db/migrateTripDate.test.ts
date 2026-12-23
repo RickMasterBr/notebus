@@ -24,7 +24,7 @@ function setup() {
 
 describe("migração 0004, trip_date", () => {
   it("é a quinta migração e só cria trip_date e seus índices únicos", () => {
-    expect(migrations).toHaveLength(8);
+    expect(migrations).toHaveLength(9);
     const statements = migrations[4]!.sql.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean);
     expect(statements.filter((s) => s.startsWith("CREATE TABLE"))).toHaveLength(1);
     expect(statements[0]).toMatch(/^CREATE TABLE `trip_date`/);

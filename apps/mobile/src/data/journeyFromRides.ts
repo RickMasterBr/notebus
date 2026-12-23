@@ -1,24 +1,27 @@
 /**
- * A Jornada a partir das viagens registradas (ADR-0010 §2.3, D-552, E4-1): só o toque cria Jornada. Em vez de ligar cada um
- * dos caminhos do Registrar (embarcar, descer, desfazer, editar, apagar, expirar), este conciliador olha as viagens (`ride`)
- * e mantém **uma Jornada por viagem**: viagem aberta com embarque identificado vira `riding`; a descida registrada leva a
- * `done`/`arrived`; a viagem apagada ou dispensada, a `done`/`gave_up`; a viagem que fechou sem descida, a `done`/`expired`.
- * Repetível: rodar duas vezes não cria nem muda nada. Os efeitos que a máquina devolve (armar região, amostragem, abrir
- * viagem) **não são executados**: na E4-1 não há sensor e quem registra a viagem é o toque.
+ * A Jornada a partir das viagens registradas (ADR-0010 §2.3, D-552; E4-3). Em vez de ligar cada um dos caminhos do Registrar
+ * (embarcar, descer, desfazer, editar, apagar, expirar), este conciliador olha as viagens (`ride`) e mantém **uma Jornada por
+ * viagem**: viagem aberta com embarque identificado vira `riding`; a descida registrada leva a `done`/`arrived`; a viagem apagada
+ * ou dispensada, a `done`/`gave_up`; a viagem que fechou sem descida, a `done`/`expired`.
+ *
+ * Com o "Vou neste" (`plan_json`) a Jornada já existe antes do embarque, e muda isto:
+ * - o embarque na mesma linha e percurso, antes da descida planejada, entra na Jornada aberta, ainda que seja outra viagem; noutro
+ *   ônibus, o plano fecha como `replaced` e a viagem ganha a Jornada dela;
+ * - descer leva a pé até o lugar, e não ao fim;
+ * - desfazer o embarque ou a descida volta ao momento de antes, na mesma Jornada; "Não embarquei" volta ao ponto (D-577);
+ * - as horas do plano encerram sozinhas, com a hora do prazo, sem gravar nada no caderno.
+ * Repetível: rodar duas vezes não cria nem muda nada.
  */
-import { and, eq, ne } from "drizzle-orm";
-import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
-import { newJourney, reduceJourney, uuidv7, type Journey, type JourneyEvent, type JourneyCtx, type StopRef } from "@notebus/domain";
+import { and, desc, eq, gte, isNull, ne } from "drizzle-orm";
+import { newJourney, planDeadline, reducePlan, uuidv7, type JourneyEvent, type JourneyPlanEvent } from "@notebus/domain";
 import { inTransaction } from "../db/inTransaction";
 import { selectLive } from "../db/query";
 import { journey, journeyEvent, observation, patternStop, ride } from "../db/schema";
+import { parsePlan, type JourneyPlan } from "./journeyPlan";
+import { type AnyDb, type JourneyRow, activeJourneys, applyEvents, applyPlanEvent, hasOpenRide, hoursOf, insertJourney, journeyOfRow, stopRefOf } from "./journeyStore";
+import { chooseTripAlightChoice, readTripAlightChoice } from "./tripAlightChoice";
 
-type AnyDb = BaseSQLiteDatabase<"sync" | "async", any, any>;
-type JourneyRow = typeof journey.$inferSelect;
 type RideRow = typeof ride.$inferSelect;
-
-/** Só toque: nada em sombra e nenhuma paragem-alvo (o `progress` é da E4-2). */
-const CTX: JourneyCtx = { shadow: {}, stopDist: {} };
 
 export interface ReconcileResult {
   /** Jornadas criadas nesta rodada. */
@@ -27,127 +30,160 @@ export interface ReconcileResult {
   closed: number;
 }
 
-/** A paragem do percurso com a posição dela; `null` se o `pattern_stop` não existe (rede reimportada). */
-async function stopRefOf(db: AnyDb, patternStopId: string | null): Promise<StopRef | null> {
-  if (!patternStopId) return null;
-  const row = (await selectLive(db, patternStop, eq(patternStop.id, patternStopId)).limit(1))[0];
-  return row ? { patternStopId, position: row.position } : null;
+/** O embarque de uma viagem, se o ponto dele já foi identificado. */
+async function boardingOf(db: AnyDb, r: RideRow) {
+  const row = (await selectLive(db, observation, eq(observation.id, r.boardingObservationId)).limit(1))[0];
+  const at = row?.patternStopId ? (await selectLive(db, patternStop, eq(patternStop.id, row.patternStopId)).limit(1))[0] : undefined;
+  if (!row || !at) return null; // ponto ainda não identificado (ou nunca será)
+  const event: JourneyEvent = { type: "board_tap", atMs: row.observedAt, stop: { patternStopId: at.id, position: at.position } };
+  return { event, patternId: at.patternId, position: at.position, atMs: row.observedAt };
 }
 
-async function journeyOfRow(db: AnyDb, row: JourneyRow): Promise<Journey> {
-  return {
-    id: row.id,
-    state: row.state,
-    outcome: row.outcome ?? null,
-    boardStop: await stopRefOf(db, row.boardPatternStopId),
-    alightStop: await stopRefOf(db, row.alightPatternStopId),
-    plannedAlightStop: await stopRefOf(db, row.plannedAlightPatternStopId),
-    destination: row.destinationName !== null && row.destinationLat !== null && row.destinationLon !== null ? { name: row.destinationName, lat: row.destinationLat, lon: row.destinationLon } : null,
-    enteredAtMs: row.enteredAt,
-    leftOriginAtMs: row.leftOriginAt,
-    stopArrivedAtMs: row.stopArrivedAt,
-    boardedAtMs: row.boardedAt,
-    boardProvisional: row.boardProvisional,
-    alightedAtMs: row.alightedAt,
-    arrivedAtMs: row.arrivedAt,
-    prev: row.prevJson ? (JSON.parse(row.prevJson) as Journey) : null,
-  };
-}
-
-/** As colunas da Jornada (sem as comuns). */
-function columnsOf(j: Journey, rideId: string, patternId: string | null) {
-  return {
-    state: j.state,
-    outcome: j.outcome,
-    patternId,
-    boardPatternStopId: j.boardStop?.patternStopId ?? null,
-    alightPatternStopId: j.alightStop?.patternStopId ?? null,
-    plannedAlightPatternStopId: j.plannedAlightStop?.patternStopId ?? null,
-    destinationName: j.destination?.name ?? null,
-    destinationLat: j.destination?.lat ?? null,
-    destinationLon: j.destination?.lon ?? null,
-    enteredAt: j.enteredAtMs,
-    leftOriginAt: j.leftOriginAtMs,
-    stopArrivedAt: j.stopArrivedAtMs,
-    boardedAt: j.boardedAtMs,
-    boardProvisional: j.boardProvisional,
-    alightedAt: j.alightedAtMs,
-    arrivedAt: j.arrivedAtMs,
-    rideId,
-    prevJson: j.prev ? JSON.stringify(j.prev) : null,
-  };
-}
-
-async function logEvent(db: AnyDb, journeyId: string, event: JourneyEvent, now: number): Promise<void> {
-  await db.insert(journeyEvent).values({
-    id: uuidv7(now), createdAt: now, updatedAt: now, deletedAt: null, source: "user",
-    journeyId, at: event.atMs, type: event.type, payloadJson: JSON.stringify(event),
-  });
-}
-
-/** Aplica os eventos em ordem, grava a Jornada e o diário; devolve a Jornada final. */
-async function apply(db: AnyDb, row: JourneyRow, events: JourneyEvent[], now: number): Promise<Journey> {
-  let current = await journeyOfRow(db, row);
-  for (const event of events) {
-    current = reduceJourney(current, event, CTX).journey; // os efeitos não se executam na E4-1
-    await logEvent(db, row.id, event, now);
-  }
-  await db.update(journey).set({ ...columnsOf(current, row.rideId ?? "", row.patternId), updatedAt: now }).where(eq(journey.id, row.id));
-  return current;
-}
-
-/** A Jornada de uma viagem aberta que ainda não tem uma ativa: nasce no embarque (`board_tap`), se o ponto já foi identificado. */
+/** A Jornada de uma viagem aberta que ainda não tem uma: nasce no embarque, se o ponto já foi identificado. */
 async function createFor(db: AnyDb, open: RideRow, now: number): Promise<boolean> {
-  const boarding = (await selectLive(db, observation, eq(observation.id, open.boardingObservationId)).limit(1))[0];
-  if (!boarding || !boarding.patternStopId) return false; // ponto ainda não identificado (ou nunca será): sem Jornada na E4-1
-  const stop = await stopRefOf(db, boarding.patternStopId);
-  if (!stop) return false;
-  const patternId = (await selectLive(db, patternStop, eq(patternStop.id, boarding.patternStopId)).limit(1))[0]?.patternId ?? null;
-  const event: JourneyEvent = { type: "board_tap", atMs: boarding.observedAt, stop };
-  const first = reduceJourney(newJourney(uuidv7(boarding.observedAt), boarding.observedAt, null, null), event, CTX).journey;
-  await db.insert(journey).values({ id: first.id, createdAt: now, updatedAt: now, deletedAt: null, source: "user", ...columnsOf(first, open.id, patternId) });
-  await logEvent(db, first.id, event, now);
+  const boarding = await boardingOf(db, open);
+  if (!boarding) return false;
+  const born = newJourney(uuidv7(boarding.atMs), boarding.atMs, null, null);
+  await insertJourney(db, born, { rideId: open.id, patternId: boarding.patternId }, now);
+  const row = (await selectLive(db, journey, eq(journey.id, born.id)).limit(1))[0]!;
+  await applyEvents(db, row, [boarding.event], now);
   return true;
 }
 
-/** O que a viagem diz sobre a Jornada ativa dela: os eventos a aplicar (vazio = nada mudou). */
-async function eventsFor(db: AnyDb, r: RideRow | undefined): Promise<JourneyEvent[]> {
+/** O que a viagem diz sobre a Jornada a bordo dela: os eventos a aplicar (vazio = nada mudou). */
+async function eventsFor(db: AnyDb, r: RideRow | undefined, plan: JourneyPlan | null): Promise<JourneyEvent[]> {
   if (!r || r.deletedAt !== null) return [{ type: "gave_up_tap", atMs: r?.deletedAt ?? r?.updatedAt ?? 0 }];
   if (r.status === "dismissed") return [{ type: "gave_up_tap", atMs: r.updatedAt }];
   if (r.status === "open") return [];
   if (!r.alightingObservationId) return [{ type: "ride_expired", atMs: r.updatedAt }]; // fechou sem descida: venceu
   const alighting = (await selectLive(db, observation, eq(observation.id, r.alightingObservationId)).limit(1))[0];
   if (!alighting) return []; // descida apagada: a viagem logo reabre ou fecha de novo, a próxima rodada vê
-  const stop = await stopRefOf(db, alighting.patternStopId);
+  let stop = await stopRefOf(db, alighting.patternStopId);
+  if (!stop && plan && alighting.matchStatus !== null) {
+    // A dedução já rodou e não achou a paragem: com plano, a Jornada não pode ficar a bordo para sempre.
+    if (alighting.stopId !== plan.alight.stopId) return [{ type: "ride_expired", atMs: alighting.observedAt }];
+    stop = { patternStopId: plan.alight.patternStopId, position: plan.alight.position };
+  }
   if (!stop) return []; // descida ainda sem ponto identificado: espera a dedução
-  // Provisório da E4-1: descer conclui como "chegou"; com o destino real (E4-2) a chegada vira evento próprio.
-  return [{ type: "alight_tap", atMs: alighting.observedAt, stop }, { type: "place_reached", atMs: alighting.observedAt, source: "tap" }];
+  const alight: JourneyEvent = { type: "alight_tap", atMs: alighting.observedAt, stop };
+  // Sem plano não há lugar aonde ir a pé: descer conclui como "chegou" (D-552).
+  return plan ? [alight] : [alight, { type: "place_reached", atMs: alighting.observedAt, source: "tap" }];
+}
+
+const rideById = async (db: AnyDb, id: string): Promise<RideRow | undefined> => (await db.select().from(ride).where(eq(ride.id, id)).limit(1))[0];
+const gone = (r: RideRow | undefined): boolean => !r || r.deletedAt !== null || r.status === "dismissed";
+
+/** A Jornada com plano, já a bordo ou depois, segue a viagem dela. */
+async function followPlanned(db: AnyDb, row: JourneyRow, plan: JourneyPlan, r: RideRow | undefined, now: number): Promise<boolean> {
+  if (gone(r)) {
+    // Embarque desfeito: volta ao momento de antes, se o ônibus ainda pode ser pego. "Não embarquei" volta ao ponto.
+    const { patternStopId, position } = plan.board;
+    const undo: JourneyPlanEvent = { type: "boarding_undone", atMs: now, boardStop: { patternStopId, position }, to: r && r.deletedAt === null ? "at_stop" : "before" };
+    const deadline = planDeadline(reducePlan(await journeyOfRow(db, row), undo), await hoursOf(db, row, plan));
+    if (deadline && now < deadline.atMs) {
+      await applyPlanEvent(db, row, undo, now, { rideId: null });
+      return false;
+    }
+    return (await applyEvents(db, row, await eventsFor(db, r, plan), now)).state === "done";
+  }
+  if (row.state === "walking_to_place") {
+    if (r!.status === "open") await applyPlanEvent(db, row, { type: "alighting_undone", atMs: now }, now);
+    return false;
+  }
+  const events = await eventsFor(db, r, plan);
+  return events.length > 0 && (await applyEvents(db, row, events, now)).state === "done";
+}
+
+/** O embarque feito depois do "Vou neste" entra no plano, se for o ônibus dele. Devolve se a Jornada mudou para `done`. */
+async function boardPlanned(db: AnyDb, row: JourneyRow, plan: JourneyPlan, now: number): Promise<boolean> {
+  // O embarque tem de ser de depois do "Vou neste": editar um registro antigo também cria viagem (`registro.edit`).
+  const r = (await db.select({ ride }).from(ride).innerJoin(observation, eq(observation.id, ride.boardingObservationId))
+    .where(and(isNull(ride.deletedAt), ne(ride.status, "dismissed"), gte(ride.createdAt, row.createdAt), gte(observation.observedAt, row.createdAt)))
+    .orderBy(desc(ride.createdAt), desc(ride.id)).limit(1))[0]?.ride;
+  if (!r) return false;
+  const boarding = await boardingOf(db, r);
+  if (!boarding && r.status === "open") return false; // espera a dedução; até lá a tela mostra a viagem aberta
+  if (boarding && boarding.patternId === plan.patternId && boarding.position < plan.alight.position) {
+    // A descida do plano vale como escolhida (D-570), sem passar por cima de uma escolha já feita nesta viagem.
+    if ((await readTripAlightChoice(db))?.rideId !== r.id) await chooseTripAlightChoice(db, r.id, plan.alight.position, now);
+    return (await applyEvents(db, row, [boarding.event, ...(await eventsFor(db, r, plan))], now, { rideId: r.id })).state === "done";
+  }
+  await applyPlanEvent(db, row, { type: "replaced", atMs: boarding?.atMs ?? r.createdAt }, now, { byRideId: r.id });
+  return true;
+}
+
+/** O embarque que trocou o plano foi desfeito: o plano volta, se nada mais está aberto e a hora dele não passou. */
+async function reviveReplaced(db: AnyDb, now: number): Promise<void> {
+  if ((await activeJourneys(db)).length > 0 || (await hasOpenRide(db))) return;
+  const row = (await selectLive(db, journey, eq(journey.outcome, "replaced")).orderBy(desc(journey.updatedAt), desc(journey.id)).limit(1))[0];
+  const plan = parsePlan(row?.planJson ?? null);
+  if (!row || !plan || !row.prevJson) return;
+  const last = (await selectLive(db, journeyEvent, and(eq(journeyEvent.journeyId, row.id), eq(journeyEvent.type, "replaced"))).orderBy(desc(journeyEvent.createdAt), desc(journeyEvent.id)).limit(1))[0];
+  const byRideId = last?.payloadJson ? (JSON.parse(last.payloadJson) as { byRideId?: string }).byRideId : undefined;
+  if (!byRideId || !gone(await rideById(db, byRideId))) return;
+  const before = (await journeyOfRow(db, row)).prev!;
+  const deadline = planDeadline(before, await hoursOf(db, row, plan));
+  if (deadline && now >= deadline.atMs) return;
+  await inTransaction(db, async () => void (await applyPlanEvent(db, row, { type: "replace_undone", atMs: now }, now)));
+}
+
+/** As horas do plano. Com viagem aberta não encerram nada: quem manda é o registro. */
+async function applyDeadlines(db: AnyDb, now: number): Promise<number> {
+  if (await hasOpenRide(db)) return 0;
+  let closed = 0;
+  for (const row of await activeJourneys(db)) {
+    const plan = parsePlan(row.planJson);
+    if (!plan) continue;
+    const event = planDeadline(await journeyOfRow(db, row), await hoursOf(db, row, plan));
+    if (!event || now < event.atMs) continue;
+    await inTransaction(db, async () => void (await applyPlanEvent(db, row, event, now))); // com a hora do prazo, não a de agora
+    closed++;
+  }
+  return closed;
 }
 
 /**
- * Concilia as Jornadas com as viagens. Chamar sempre dentro de `registro.exclusive` (uma rodada por vez), depois de
+ * Concilia as Jornadas com as viagens e com a hora. Chamar sempre dentro de `registro.exclusive` (uma rodada por vez), depois de
  * `refreshDeductions` e de `expire`.
  */
 export async function reconcileJourneys(db: AnyDb, now: number): Promise<ReconcileResult> {
   const result: ReconcileResult = { created: 0, closed: 0 };
   // 1. as Jornadas ativas seguem a viagem delas (a viagem apagada some de `selectLive`: lê-se a linha crua)
-  const active = await selectLive(db, journey, ne(journey.state, "done"));
-  for (const row of active) {
-    if (!row.rideId) continue;
-    const r = (await db.select().from(ride).where(eq(ride.id, row.rideId)).limit(1))[0];
-    const events = await eventsFor(db, r);
-    if (events.length === 0) continue;
+  for (const row of await activeJourneys(db)) {
+    const plan = parsePlan(row.planJson);
     await inTransaction(db, async () => {
-      if ((await apply(db, row, events, now)).state === "done") result.closed++;
+      if (!row.rideId) {
+        if (plan && (await boardPlanned(db, row, plan, now))) result.closed++;
+        return;
+      }
+      const r = await rideById(db, row.rideId);
+      if (plan) {
+        if (await followPlanned(db, row, plan, r, now)) result.closed++;
+        return;
+      }
+      const events = await eventsFor(db, r, null);
+      if (events.length > 0 && (await applyEvents(db, row, events, now)).state === "done") result.closed++;
     });
   }
-  // 2. a viagem aberta sem Jornada ativa ganha uma
-  for (const open of await selectLive(db, ride, eq(ride.status, "open"))) {
-    const has = (await selectLive(db, journey, and(eq(journey.rideId, open.id), ne(journey.state, "done"))).limit(1))[0];
-    if (has) continue;
+  await reviveReplaced(db, now);
+  // 2. a viagem aberta (havendo duas, a mais nova, como no cartão) volta para a Jornada do plano dela ou ganha uma
+  const open = (await selectLive(db, ride, eq(ride.status, "open")).orderBy(desc(ride.createdAt), desc(ride.id)).limit(1))[0];
+  const own = open ? await selectLive(db, journey, eq(journey.rideId, open.id)).orderBy(desc(journey.createdAt)) : [];
+  if (open && own.every((j) => j.state === "done")) {
+    const planned = own.find((j) => j.planJson !== null); // descida ou "Dispensar" desfeitos
     await inTransaction(db, async () => {
-      if (await createFor(db, open, now)) result.created++;
+      if (planned) await applyPlanEvent(db, planned, { type: "alighting_undone", atMs: now }, now);
+      else if (await createFor(db, open, now)) result.created++;
     });
   }
+  // 3. nunca duas abertas: com uma a bordo, qualquer outra (a pé, esperando outro ônibus, descida sem paragem) fecha como trocada
+  const active = await activeJourneys(db);
+  if (open && active.some((j) => j.rideId === open.id)) {
+    for (const row of active.filter((j) => j.rideId !== open.id)) {
+      await inTransaction(db, async () => void (await applyPlanEvent(db, row, { type: "replaced", atMs: now }, now, { byRideId: open.id })));
+      result.closed++;
+    }
+  }
+  result.closed += await applyDeadlines(db, now);
   return result;
 }
