@@ -3,12 +3,17 @@ import { useLayoutEffect } from "react";
 import { realNow } from "../data/clock";
 import { cardGuard } from "../data/tapGuard";
 
-/** No cartão da Jornada: a espera recomeça quando ele entra, muda de momento ou sai. */
-export function useCardHold(moment: string): void {
+/** No cartão da Jornada: a espera recomeça quando ele entra ou sai e quando um lugar dele troca de botão (`buttonPlaces`). */
+export function useCardHold(places: string): void {
   useLayoutEffect(() => {
     cardGuard.hold(realNow());
     return () => cardGuard.hold(realNow());
-  }, [moment]);
+  }, [places]);
+}
+
+/** Algo fechou por cima do cartão (a gaveta "Descer em"): o segundo toque de um duplo não pode cair nele. */
+export function holdCard(): void {
+  cardGuard.hold(realNow());
 }
 
 /** Um toque no cartão da Jornada. */
