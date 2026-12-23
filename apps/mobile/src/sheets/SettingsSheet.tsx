@@ -81,8 +81,9 @@ import { ChevronRightGlyph } from "../ui/Glyphs";
 import { ListRow } from "../ui/ListRow";
 import { SWITCH_ANIM_MS } from "../ui/AnimatedSwitchVisual";
 import { NbSwitch } from "../ui/NbSwitch";
-import { POSITION_NAME } from "../data/autoTrip";
+import { autoTripRowValue } from "../data/guessReview";
 import { useAutoTrip } from "../data/useAutoTrip";
+import { useGuesses } from "../data/useGuesses";
 import { AboutPage } from "./AboutPage";
 import { AutoTripModal } from "./AutoTripModal";
 import { SheetHandle } from "./SheetHandle";
@@ -132,6 +133,7 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
   const [roteiroOpen, setRoteiroOpen] = useState(false);
   const [autoTripOpen, setAutoTripOpen] = useState(false);
   const autoTripState = useAutoTrip();
+  const guesses = useGuesses();
   const handleBack = useCallback(() => dispatch({ type: "close", id }), [dispatch, id]);
 
   const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
@@ -417,7 +419,7 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
                     <View style={[styles.groupBox, { borderColor: colors.divider, backgroundColor: colors.surface }]}>
                       <SettingsIndexRow
                         title={t("auto_trip.title")}
-                        value={t(POSITION_NAME[autoTripState.position])}
+                        value={autoTripRowValue(autoTripState.position, guesses.review)}
                         valueRight
                         borderBottom={false}
                         onPress={() => setAutoTripOpen(true)}
@@ -954,7 +956,7 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
           </View>
         </StackedSheet>
       </HeightContext.Provider>
-      {page === "root" && <AutoTripModal visible={autoTripOpen} onClose={() => setAutoTripOpen(false)} />}
+      {page === "root" && <AutoTripModal visible={autoTripOpen} onClose={() => setAutoTripOpen(false)} guesses={guesses} />}
       {parseRoteiro(ROTEIRO_DA_BUILD) !== null && (
         <RoteiroModal visible={roteiroOpen} onClose={() => setRoteiroOpen(false)} />
       )}
