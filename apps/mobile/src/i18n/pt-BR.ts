@@ -1063,6 +1063,25 @@ export const ptBR = {
   "roteiro.export.error": "Não consegui exportar o resultado. Os resultados continuam guardados.", // provisório
   "roteiro.row.a11y": "{{id}}, {{state}}. {{task}}", // provisório
   "roteiro.step.title": "Passo {{id}}", // provisório
+  // v1-e4-07: Viagem automática (D-561, D-562)
+  "settings.group.general": "Geral", // provisório
+  "auto_trip.title": "Viagem automática", // provisório
+  "auto_trip.intro": "Toque numa posição para trocar.", // provisório
+  "auto_trip.current": "Atual", // provisório
+  "auto_trip.off.name": "Desligada", // provisório
+  "auto_trip.off.detail": "O app não acompanha a sua viagem: você registra tudo por toque.", // provisório
+  "auto_trip.watching.name": "Observando", // provisório
+  "auto_trip.watching.detail": "O app acompanha a sua localização com a tela apagada e dá palpites, sem gravar nada no caderno; gasta mais bateria.", // provisório
+  "auto_trip.on.name": "Ligada", // provisório
+  "auto_trip.on.detail": "O app registra a viagem sozinho no caderno; disponível depois de 30 palpites conferidos.", // provisório
+  "auto_trip.row.a11y": "{{name}}. {{detail}}", // provisório
+  "auto_trip.row.a11y_current": "{{name}}, posição atual. {{detail}}", // provisório
+  "auto_trip.refused.location": "Para observar, o app precisa da localização em Sempre", // provisório
+  "auto_trip.refused.location_path": "A viagem automática ficou desligada. Toque para abrir os Ajustes do iPhone e, em Localização, escolha Sempre.", // provisório
+  "auto_trip.refused.motion": "Para observar, o app precisa contar os seus passos", // provisório
+  "auto_trip.refused.motion_path": "A viagem automática ficou desligada. Toque para abrir os Ajustes do iPhone e permita o movimento.", // provisório
+  "auto_trip.failed": "Não foi possível começar a observar", // provisório
+  "auto_trip.failed_body": "A viagem automática ficou desligada. Nada foi alterado no caderno. Tente de novo.", // provisório
 } as const;
 
 

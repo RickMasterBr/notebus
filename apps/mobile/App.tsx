@@ -27,6 +27,7 @@ import { expoBackupStore, expoImportDb, openNotebusDb } from "./src/db/open";
 import { setSharedDb } from "./src/db/sharedDb";
 import { ensureUserNetwork, startEmpty } from "./src/db/startEmpty";
 import { isTestSeedEnabled } from "./src/db/testSeed";
+import { useAutoTripLifecycle } from "./src/data/useAutoTrip";
 import { useAlarmLifecycle } from "./src/notifications/useAlarmLifecycle";
 import appJson from "./app.json";
 import { FirstRun } from "./src/screens/FirstRun";
@@ -74,6 +75,7 @@ export default function App() {
   const backups = useCallback(() => expoBackupStore(db!.$client), [db]);
 
   useAlarmLifecycle(db, phase === "list");
+  useAutoTripLifecycle(phase === "list");
 
   if (!db || !raw || phase === "loading") return null;
 
