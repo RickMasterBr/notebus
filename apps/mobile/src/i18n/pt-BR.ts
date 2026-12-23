@@ -1082,6 +1082,99 @@ export const ptBR = {
   "auto_trip.refused.motion_path": "A viagem automática ficou desligada. Toque para abrir os Ajustes do iPhone e permita o movimento.", // provisório
   "auto_trip.failed": "Não foi possível começar a observar", // provisório
   "auto_trip.failed_body": "A viagem automática ficou desligada. Nada foi alterado no caderno. Tente de novo.", // provisório
+  // v1-e4-10: Jornada (D-564 a D-577)
+  "journey.title.planned": "Planejada",
+  "journey.title.walking": "A caminho", // provisório
+  "journey.title.at_stop": "No ponto",
+  "journey.title.at_stop_since": "No ponto desde {{time}}",
+  "journey.title.riding": "A bordo",
+  "journey.title.to_place": "A pé até {{place}}",
+  "journey.title.done": "Concluída", // provisório
+  "journey.phrase.leave_at": "Saia às {{time}} para pegar a {{line}} das {{bus}}.",
+  "journey.phrase.leave_now": "Saia agora para pegar a {{line}} das {{bus}}.", // provisório
+  "journey.phrase.walking": "Você deve chegar ao ponto às {{time}}.",
+  "journey.phrase.passes": "Seu ônibus deve passar em {{n}} minutos.",
+  "journey.phrase.passes_one": "Seu ônibus deve passar em 1 minuto.", // provisório
+  "journey.phrase.passes_now": "Seu ônibus deve passar agora.", // provisório
+  "journey.phrase.late": "Seu ônibus está {{n}} minutos atrasado.",
+  "journey.phrase.late_one": "Seu ônibus está 1 minuto atrasado.", // provisório
+  "journey.phrase.overdue": "Seu ônibus já deveria ter passado.",
+  "journey.phrase.arrives": "Você chega em {{n}} minutos.",
+  "journey.phrase.arrives_one": "Você chega em 1 minuto.", // provisório
+  "journey.phrase.arrives_now": "Você está chegando.", // provisório
+  "journey.phrase.next_is_yours": "A próxima deve ser a sua.",
+  "journey.phrase.arrive_place": "Você deve chegar às {{time}}.",
+  "journey.phrase.walk_to": "A pé até {{place}}.", // provisório
+  "journey.phrase.arrived": "Chegou às {{time}}.",
+  "journey.phrase.arrived_around": "Chegou por volta das {{time}}.", // provisório
+  "journey.big.until": "até {{time}}",
+  "journey.line.at_stop": "no ponto {{stop_name}}", // provisório
+  "journey.line.at_stop_walk": "no ponto {{stop_name}} · {{n}} min a pé",
+  "journey.line.bus": "{{line}} das {{time}}",
+  "journey.line.remaining": "faltam {{n}} paragens", // provisório
+  "journey.line.remaining_one": "falta 1 paragem", // provisório
+  "journey.line.remaining_late": "{{remaining}} · {{n}} min de atraso", // provisório
+  "journey.line.remaining_early": "{{remaining}} · {{n}} min adiantado", // provisório
+  "journey.line.alighted": "desceu em {{stop_name}} às {{time}}",
+  "journey.action.go": "Vou neste",
+  "journey.action.go.a11y": "Vou neste: linha {{line}} das {{time}}", // provisório
+  "journey.action.leave": "Saí agora",
+  "journey.action.change": "Trocar",
+  "journey.action.change.a11y": "Trocar de ônibus", // provisório
+  "journey.action.cancel.a11y": "Cancelar este ônibus", // provisório
+  "journey.action.reach": "Cheguei ao ponto",
+  "journey.action.board": "Registrar embarque",
+  "journey.action.miss": "Perdi",
+  "journey.action.miss.a11y": "Perdi o ônibus", // provisório
+  "journey.action.alight_choice": "Descer em {{stop_name}} ›",
+  "journey.action.alight_choice.a11y": "Descer em {{stop_name}}. Trocar a descida", // provisório
+  "journey.action.arrived": "Cheguei",
+  "journey.action.directions": "Como chegar",
+  "journey.action.directions.a11y": "Como chegar. Abre o Mapas com o caminho a pé", // provisório
+  "journey.card.hint": "Abre a tela da viagem", // provisório
+  "journey.done.hint": "Abre a viagem em Registros", // provisório
+  "journey.ruler.you": "você",
+  "journey.ruler.slack": "{{n}} min de folga",
+  "journey.ruler.may_have_passed": "ele pode já ter passado",
+  "journey.ruler.passed": "ele já deve ter passado",
+  "journey.ruler.passing": "costuma passar agora",
+  "journey.ruler.table_now": "deve passar agora", // provisório
+  "journey.ruler.usual": "costuma passar",
+  "journey.ruler.late": "se atrasar",
+  "journey.ruler.table": "pela tabela",
+  "journey.ruler.hours": "não antes de {{early}} · costuma {{usual}} · até {{until}}",
+  "journey.ruler.a11y.range": "Linha {{line}}. Costuma passar entre {{early}} e {{usual}}; se atrasar, até {{until}}.", // provisório
+  "journey.ruler.a11y.at": "Linha {{line}}. Costuma passar às {{usual}}; se atrasar, até {{until}}.", // provisório
+  "journey.ruler.a11y.table": "Linha {{line}}. Pela tabela, entre {{early}} e {{until}}.", // provisório
+  "journey.ruler.a11y.you": "Você chega ao ponto às {{time}}.", // provisório
+  "journey.ruler.a11y.you_at_stop": "Você está no ponto.", // provisório
+  "journey.stops.more": "mais {{n}} paragens",
+  "journey.stops.more_one": "mais 1 paragem", // provisório
+  "journey.stops.a11y.board": "Embarque: {{stop_name}}, {{time}}", // provisório
+  "journey.stops.a11y.next": "Próxima: {{stop_name}}, {{time}}", // provisório
+  "journey.stops.a11y.alight": "Descida: {{stop_name}}, {{time}}", // provisório
+  "journey.stops.a11y.more": "{{more}}. Ver todas as paragens", // provisório
+  "journey.drawer.title": "Descer em",
+  "journey.drawer.current": "a sua descida agora",
+  "journey.drawer.unknown": "Ainda não sei",
+  "journey.pill.leave_in": "Sair às {{time}} · em {{n}} min",
+  "journey.pill.leave_now": "Sair agora", // provisório
+  "journey.pill.walking": "no ponto às {{time}}",
+  "journey.pill.passes": "passa em ~{{n}} min",
+  "journey.pill.passes_now": "passa agora", // provisório
+  "journey.pill.late": "atrasado {{n}} min · até {{time}}",
+  "journey.pill.overdue": "já deveria ter passado", // provisório
+  "journey.pill.next_is_yours": "a próxima deve ser a sua",
+  "journey.pill.place": "{{place}} às {{time}}",
+  "journey.pill.place_no_time": "A pé até {{place}}", // provisório
+  "journey.pill.a11y": "Jornada. {{text}}", // provisório
+  "journey.summary.total": "{{n}} min porta a porta",
+  "journey.summary.total_around": "cerca de {{n}} min porta a porta",
+  "journey.summary.walk": "{{n}} min a pé", // provisório
+  "journey.summary.wait": "{{n}} min esperando", // provisório
+  "journey.summary.bus": "{{n}} min no ônibus", // provisório
+  "journey.summary.around": "cerca de {{text}}",
+  "journey.summary.on_time": "na hora da tabela", // provisório
 } as const;
 
 
