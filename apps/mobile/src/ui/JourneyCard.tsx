@@ -12,6 +12,7 @@ import type { JourneyButton, JourneyButtonId, JourneyCardView } from "../data/jo
 import { buttonPlaces } from "../data/tapGuard";
 import { t } from "../i18n";
 import { minTouch, motion, radius, space, type, useTheme } from "../theme";
+import { DoorToDoorBar, LegRows } from "./DoorToDoorBar";
 import { LineBadge } from "./LineBadge";
 import { RulerDetails } from "./RulerDetails";
 import { StopLine, StopRows } from "./StopLine";
@@ -51,19 +52,22 @@ export function JourneyCard({
   stops = null,
   full = false,
   fullRuler = null,
+  covered = false,
 }: {
   card: JourneyCardView;
   /** `null` = sem selo no título. */
   lineCode: string | null;
   lineColor: string;
   onButton: (id: JourneyButtonId) => void;
-  /** Tocar no cartão abre a tela cheia; nela, sem a prop, o cartão não é um botão. */
+  /** Tocar no cartão (`cardTarget`); sem a prop, como na tela cheia, o cartão não é um botão. */
   onOpen?: () => void;
   /** A bordo: a linha de paragens (no Início) ou as quatro linhas (na tela cheia). */
   stops?: JourneyStopsView | null;
   /** A tela cheia: as quatro linhas, os detalhes da Régua, "Não embarquei" e "Dispensar". */
   full?: boolean;
   fullRuler?: FullRuler | null;
+  /** O cartão do Início com uma tela ou folha por cima. */
+  covered?: boolean;
 }) {
   const { colors } = useTheme();
   const { width, fontScale } = useWindowDimensions();
@@ -77,15 +81,19 @@ export function JourneyCard({
     if (!full) AccessibilityInfo.announceForAccessibility([card.title, card.phrase].filter(Boolean).join(". "));
   }, [card.moment]);
 
+  // Na "A pé" o toque mostra o mapa: não há texto de dica para isso, e o rótulo do cartão basta.
+  const hint = card.moment === "done" ? t("journey.done.hint") : card.moment === "to_place" ? undefined : t("journey.card.hint");
   const action = (button: JourneyButton) => <ActionButton key={button.id} button={button} onPress={() => onButton(button.id)} />;
-  useCardHold(buttonPlaces(card, full && stops ? stops.collapsed : null));
+  useCardHold(buttonPlaces(card, full && stops ? stops.collapsed : null), covered);
   const head = (
     <>
       <View style={styles.titleRow}>
         {lineCode !== null ? <LineBadge code={lineCode} color={lineColor} /> : null}
         {card.title !== null ? <Text style={[type.bodyStrong, styles.grow, { color: colors.tripAccent }]}>{card.title}</Text> : null}
       </View>
-      {card.big !== null || card.lines.length > 0 ? (
+      {card.summary ? (
+        <DoorToDoorBar summary={card.summary} width={inner} />
+      ) : card.big !== null || card.lines.length > 0 ? (
         <View style={stacked ? styles.bigStacked : styles.bigRow}>
           {card.big !== null ? <Text maxFontSizeMultiplier={BIG_TEXT_MAX} style={[type.timeLg, { color: colors.text }]}>{card.big}</Text> : null}
           <View style={[styles.lines, stacked ? null : styles.grow]}>
@@ -110,7 +118,7 @@ export function JourneyCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={card.a11y}
-          accessibilityHint={t("journey.card.hint")}
+          accessibilityHint={hint}
           onPress={() => guarded(onOpen)}
           style={({ pressed }) => [styles.head, pressedStyle(pressed)]}
         >
@@ -122,6 +130,7 @@ export function JourneyCard({
         </View>
       )}
       {stops && full ? <StopRows rows={stops.collapsed} lineColor={lineColor} onMore={() => guarded(() => onButton("choose_alight"))} /> : null}
+      {card.summary && full ? <LegRows legs={card.summary.legs} /> : null}
       <View style={styles.actions}>
         {card.buttons.filter((button) => button.primary).map(action)}
         <View style={styles.others}>{card.buttons.filter((button) => !button.primary).map(action)}</View>

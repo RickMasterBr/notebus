@@ -371,6 +371,7 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
               void (async () => {
                 try {
                   await registro.undoBoard(token, nowRef.current());
+                  await reconcile(); // antes de reler: senão o cartão some até a Jornada voltar ao ponto
                   await reload();
                   undone(t("toast.undo_board.body", { time }));
                 } catch {
@@ -432,6 +433,7 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
               void (async () => {
                 try {
                   await registro.undoBoardOver(token, nowRef.current());
+                  await reconcile();
                   await reload();
                   undone(t("toast.undo_board.body", { time }));
                 } catch {
@@ -847,8 +849,8 @@ export function RegistroProvider({ db, children }: { db: Db; children: ReactNode
       const attempt = async () => {
         try {
           await registro.notBoarded(card.rideId, nowRef.current());
+          await reconcile(); // antes de reler, como no Desfazer do embarque
           await reload();
-          void reconcile();
         } catch {
           failed(() => void attempt());
           return;

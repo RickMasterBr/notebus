@@ -3,6 +3,7 @@
  * os detalhes: antes do ônibus, a Régua com a tabela, o agora, os registros e as horas; a bordo, quatro linhas de paragens que
  * nunca se expandem, "Não embarquei" e "Dispensar". A bordo não rola; só com letra grande a tela rola, para nada ser cortado.
  * A descida se escolhe na gaveta "Descer em". Viagem fora da tabela: o aviso de sempre.
+ * Na "A pé" quem ocupa a tela é o mapa do Início (D-577): esta tela fecha e baixa a gaveta. Na Concluída, um trecho por linha.
  */
 import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import * as Haptics from "expo-haptics";
@@ -11,6 +12,7 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { journeyFullRuler } from "../data/journeyFullRuler";
 import { useRegistro } from "../data/RegistroProvider";
+import { requestWalkFrame } from "../data/walkFrameRequest";
 import { useNowTick } from "../data/useNowTick";
 import { t } from "../i18n";
 import { radius, space, type, useTheme } from "../theme";
@@ -21,6 +23,7 @@ import { pressedStyle } from "../ui/pressed";
 import { shouldStackTripButtons } from "../ui/stackFontScale";
 import { AlightChoiceModal } from "./AlightChoiceModal";
 import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
+import { useSheets } from "./SheetsContext";
 import { useHomeJourney } from "./useHomeJourney";
 import { useScreenScrollAreaHeight } from "../nav/useScreenScrollAreaHeight";
 import { ScreenBottomSpacer } from "../nav/ScreenBottomSpacer";
@@ -55,6 +58,7 @@ export function TripScreen({ id }: { id: number }) {
   const unmatched = card !== null && (card.unmatched || card.trip === null);
   const now = useNowTick();
   const close = useCloseSheet();
+  const { collapseHome } = useSheets();
 
   const [doneText, setDoneText] = useState<string | null>(null);
   const [handleHeight, setHandleHeight] = useState(0);
@@ -65,13 +69,31 @@ export function TripScreen({ id }: { id: number }) {
     };
   }, []);
 
+  // Com o "Vou neste", depois da descida vem a "A pé", no mapa do Início. Uma vez só: o toque e a mudança de momento chegam juntos.
+  const leftRef = useRef(false);
+  const plan = saved?.plan ?? null;
+  const goToMap = useCallback(() => {
+    if (leftRef.current) return;
+    leftRef.current = true;
+    close();
+    if (plan === null || plan.destinationLat === null || plan.destinationLon === null) return; // sem mapa a mostrar
+    collapseHome();
+    requestWalkFrame();
+  }, [close, collapseHome, plan]);
+  const planned = plan !== null && saved?.rideId != null;
+
   const handleAlighted = useCallback(
     (text: string) => {
+      if (planned) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        goToMap();
+        return;
+      }
       setDoneText(text);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       doneTimerRef.current = setTimeout(() => close(), DONE_MS);
     },
-    [close],
+    [close, planned, goToMap],
   );
   const journey = useHomeJourney(handleAlighted);
   const view = journey.card;
@@ -84,6 +106,9 @@ export function TripScreen({ id }: { id: number }) {
   }, [status, empty, doneText, isAlighting, close]);
 
   const moment = view?.moment ?? null;
+  useEffect(() => {
+    if (moment === "to_place" && !isAlighting()) goToMap();
+  }, [moment, isAlighting, goToMap]);
   const fullRuler = useMemo(
     () => (moment === null ? null : journeyFullRuler({ journey: saved, moment, now, records })),
     [saved, moment, now, records],

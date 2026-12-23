@@ -45,6 +45,7 @@ import { nextPhraseHeight, phraseMounted, phraseVisible } from "../data/homePhra
 import { type CardKind, cardPending, homeSmallDetent, nextSnapSmall } from "../data/homeSmallDetent";
 import { initialDetent } from "../data/homeStart";
 import { useHomePhrase } from "../data/useHomePhrase";
+import { requestWalkFrame } from "../data/walkFrameRequest";
 import { dismissHomeGuide, isHomeGuideDismissed, readHomeGuideFacts, type HomeGuideFactsResult } from "../db/homeGuide";
 import { getSharedDb } from "../db/sharedDb";
 import { t } from "../i18n";
@@ -78,7 +79,7 @@ const SMALL_FALLBACK = 120;
 export function HomeSheet() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { state, dispatch, registerHomeCollapse } = useSheets();
+  const { state, dispatch, collapseHome, registerHomeCollapse } = useSheets();
   const sheetRef = useRef<BottomSheet>(null);
   const lastIndex = useRef<number | null>(null);
 
@@ -102,6 +103,15 @@ export function HomeSheet() {
   // O cartão "Em viagem" de sempre fica só para a viagem fora da tabela (Q-88).
   const tripCard = inJourney ? null : openTrip;
   const openTripScreen = () => dispatch({ type: "push", sheet: { kind: "trip" } });
+  // O cartão da Jornada abre a tela cheia; na "A pé", o mapa por trás da gaveta (D-577); na Concluída, a viagem em Registros (D-573).
+  const { target } = journey;
+  const openCard = () => {
+    if (target?.kind === "map") {
+      if (state.detent !== 0) collapseHome();
+      requestWalkFrame();
+    } else if (target?.kind === "record") dispatch({ type: "push", sheet: { kind: "recordTrip", boardingId: target.boardingId } });
+    else openTripScreen();
+  };
   const backup = useBackup();
   const reminder = backup.reminder.show && !inJourney
     ? backup.reminder.daysSince === null
@@ -465,7 +475,8 @@ export function HomeSheet() {
                   lineColor={journey.lineColor}
                   stops={journey.trip?.stops}
                   onButton={journey.onButton}
-                  onOpen={openTripScreen}
+                  onOpen={target ? openCard : undefined}
+                  covered={covered}
                 />
               ) : null}
               {tripCard ? (

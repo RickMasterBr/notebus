@@ -51,15 +51,15 @@ describe("o cartão da Jornada no Início", () => {
     expect(show({ state: "at_stop", stopArrivedAt: at(6) }, 17)?.moment).toBe("overdue");
   });
 
-  it("sem Jornada, com viagem aberta fora da tabela, a bordo sem viagem aberta, a pé, concluída ou vencida, o Início fica como sempre", () => {
+  it("sem Jornada, com viagem aberta fora da tabela, a bordo sem viagem aberta ou vencida, o Início fica como sempre; a pé e concluída têm cartão (v1-e4-13)", () => {
     expect(homeJourneyCard({ journey: null, now: T, openRide: false })).toBeNull();
     expect(show({ state: "at_stop", stopArrivedAt: at(6) }, 8, true)).toBeNull();
     expect(show({ state: "riding", boardedAt: at(12) }, 15)).toBeNull();
-    expect(show({ state: "walking_to_place", alightedAt: at(40), arriveExpectedAt: at(44) }, 41)).toBeNull();
-    expect(show({ state: "done", outcome: "arrived", arrivedAt: at(44) }, 45)).toBeNull();
+    expect(show({ state: "walking_to_place", alightedAt: at(40), arriveExpectedAt: at(44) }, 41)?.moment).toBe("to_place");
+    expect(show({ state: "done", outcome: "arrived", arrivedAt: at(44) }, 45)?.moment).toBe("done");
     expect(show({}, 17)).toBeNull();
     expect(show({ state: "at_stop", stopArrivedAt: at(6) }, 46)).toBeNull();
-    expect(HOME_MOMENTS).toEqual(["planned", "walking", "at_stop", "late", "overdue", "riding", "alighting"]);
+    expect(HOME_MOMENTS).toEqual(["planned", "walking", "at_stop", "late", "overdue", "riding", "alighting", "to_place", "done"]);
   });
 
   it("Jornada que ficou a bordo com a viagem já fechada (descida não identificada, sem plano) não prende cartão nenhum", () => {
