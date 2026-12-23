@@ -322,7 +322,9 @@ export const conferir = ({ contrato, schemaPath, raiz, repo, manual = false, ago
 
   const negados = todos.filter((x) => !comandoLiberado(harness, x));
   const negLista = negados.slice(0, 3).map(ascii).join(' | ') + (negados.length > 3 ? ` e mais ${negados.length - 3}` : '');
-  confere('PERMISSAO_DO_EXECUTOR', negados.length ? `comando fora da permissao do ${harness}: ${negLista}` : '', `comandos dentro da permissao do ${harness}`);
+  const nodeTest = harness === 'agy' ? todos.map((x) => x.trim()).filter((x) => x.startsWith('node --test ')) : []; // a regra real que nega esta no settings.json do agy, fora do repositorio
+  if (!negados.length && nodeTest.length) add('AVISO', 'PERMISSAO_DO_EXECUTOR', `o agy ja negou node --test (E-163): o gate roda, o executor pode nao rodar: ${nodeTest.slice(0, 3).map(ascii).join(' | ')}${nodeTest.length > 3 ? ` e mais ${nodeTest.length - 3}` : ''}`);
+  else confere('PERMISSAO_DO_EXECUTOR', negados.length ? `comando fora da permissao do ${harness}: ${negLista}` : '', `comandos dentro da permissao do ${harness}`);
 
   // mesma regra do gate (estaticas.mjs): G06 cobre arquivo exato ou pasta terminada em /
   const g06 = (Array.isArray(c.excecoes_gate) ? c.excecoes_gate : []).filter((e) => e?.verificacao === 'G06' && typeof e.caminho === 'string').map((e) => barra(e.caminho));
