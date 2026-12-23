@@ -27,6 +27,6 @@ appId: com.rickmasterbr.notebus
 - assertVisible:
     text: ".*registrado.*"
 
-# Confere o cartão "Em viagem" ativo ou o registro na lista
+# Confere o cartão "A bordo" ativo ou o registro na lista
 - assertVisible:
-    text: ".*Em viagem.*"
+    text: ".*A bordo.*"

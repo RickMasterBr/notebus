@@ -14,7 +14,7 @@ function read(rel: string): string {
 }
 
 describe("tripScreenUnmatchedWiring (ideia 497)", () => {
-  it("C1: ramo unmatched && card ? mostra aviso, linha/horário e próxima antes da lista, sem repetir Desci aqui", () => {
+  it("C1: ramo unmatched && card ? mostra aviso, linha/horário e próxima antes do cartão da Jornada, sem Desci aqui", () => {
     const screen = read("sheets/TripScreen.tsx");
 
     expect(screen).toContain("card.unmatched");
@@ -26,13 +26,13 @@ describe("tripScreenUnmatchedWiring (ideia 497)", () => {
     expect(screen).toContain("card.boardedTime");
 
     const unmatchedIdx = screen.indexOf("unmatched && card ?");
-    const listIdx = screen.indexOf("<BottomSheetFlatList");
+    const listIdx = screen.indexOf("shouldStackTripButtons(fontScale) ?");
     expect(unmatchedIdx).toBeGreaterThan(-1);
     expect(listIdx).toBeGreaterThan(-1);
     expect(unmatchedIdx).toBeLessThan(listIdx);
 
     const alightHereCalls = screen.match(/t\("trip\.alight_here"\)/g) ?? [];
-    expect(alightHereCalls).toHaveLength(2);
+    expect(alightHereCalls).toHaveLength(0);
   });
 
   it("C2: ramo unmatched desenha Não embarquei e Dispensar ligados a notBoarded(card) e dismiss(card)", () => {

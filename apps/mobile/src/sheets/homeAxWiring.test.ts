@@ -51,6 +51,6 @@ describe("Ligação do Dynamic Type AX4–AX5 no Início e no fluxo Maestro (v1-
     const flow = readFileSync(join(repoRoot, ".maestro", "dynamic-type.yaml"), "utf8");
     expect(flow).toContain("06-registros");
     expect(flow).toContain("07-viagem");
-    expect(flow).toContain('visible: "Em viagem.*"');
+    expect(flow).toContain('visible: ".*A bordo.*"');
   });
 });

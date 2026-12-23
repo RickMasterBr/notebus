@@ -10,23 +10,25 @@ function read(relative: string): string {
   return readFileSync(join(MOBILE_SRC, relative), "utf-8");
 }
 
-describe("tripCardHomeWiring (D-413): o cartão do Início abre a Tela de viagem e desce num toque", () => {
-  it("HomeSheet.tsx liga o cartão ao tripCardHome e ao alight do provedor, sem abrir folha", () => {
-    const code = read("sheets/HomeSheet.tsx");
+describe("tripCardHomeWiring (D-413, D-570): o cartão do Início abre a tela cheia e desce num toque", () => {
+  it("o cartão do Início liga a viagem, a descida escolhida e o alight do provedor, sem abrir folha", () => {
+    const hook = read("sheets/useHomeJourney.ts");
+    const home = read("sheets/HomeSheet.tsx");
 
-    expect(code).toContain("tripCardHome(");
-    expect(code).toContain("alightRecordTime(");
-    expect(code).toContain("useTripAlightChoice(");
-    expect(code).toContain("useNowTick(");
-    expect(code).toMatch(/summary=\{home \? \{ etaText: home\.etaText, nextLine: home\.nextLine \} : undefined\}/);
-    expect(code).toContain("void alight(");
-    expect(code).not.toContain('kind: "alight"');
+    expect(read("data/tripRide.ts")).toContain("tripCardHome(");
+    expect(read("sheets/useAlightHere.ts")).toContain("alightRecordTime(");
+    expect(hook).toContain("useTripAlightChoice(");
+    expect(hook).toContain("useNowTick(");
+    expect(home).toContain("stops={journey.trip?.stops}");
+    expect(hook).toContain("void alightHere(");
+    expect(hook + home).not.toContain('kind: "alight"');
   });
 
   it("tocar no cartão abre a Tela de viagem com push de trip", () => {
     const code = read("sheets/HomeSheet.tsx");
 
-    expect(code).toMatch(/onOpenList=\{\(\) => dispatch\(\{ type: "push", sheet: \{ kind: "trip" \} \}\)\}/);
+    expect(code).toContain('const openTripScreen = () => dispatch({ type: "push", sheet: { kind: "trip" } });');
+    expect(code).toContain("onOpen={openTripScreen}");
   });
 
   it("TripCard.tsx usa a prop summary e a dica nova", () => {

@@ -30,22 +30,23 @@ describe("aceite: sem descida escolhida nada é registado (D-558)", () => {
     expect(tripCardHome({ card, data, chosenPosition: 7, now: at }).alightRow?.position).toBe(7);
   });
 
-  it("Início: sem linha escolhida, Desci aqui abre a viagem", () => {
-    const home = read("sheets/HomeSheet.tsx");
-    const body = /onAlight=\{\(\) => \{(.*?)onNotBoarded=/.exec(home)?.[1] ?? "";
-    expect(body).toContain("void alight(");
-    expect(body).toMatch(/else[^}]*dispatch\(\{ type: "push", sheet: \{ kind: "trip" \} \}\)/);
+  it("sem linha escolhida, Desci aqui abre a gaveta Descer em, no Início e na tela cheia, e não regista (D-576)", () => {
+    const hook = read("sheets/useHomeJourney.ts");
+    expect(hook).toMatch(/if \(id === "choose_alight" \|\| \(id === "alight" && trip\.alightRow === null\)\) setChoosingRide\(tripCard\.rideId\); else if \(id === "alight"\) void alightHere\(\);/);
+    expect(read("sheets/useAlightHere.ts")).toContain("if (!card?.trip || !row || ");
+    for (const file of ["sheets/HomeSheet.tsx", "sheets/TripScreen.tsx"]) expect(read(file), file).toContain("<AlightChoiceModal {...journey.drawer} />");
   });
 
-  it("Tela de viagem: só a paragem escolhida é marcada e registada", () => {
-    const screen = read("sheets/TripScreen.tsx");
-    expect(screen).toContain("highlighted={item.position === choice.position}");
-    expect(screen).toContain("rows.find((r) => r.position === choice.position)");
-    expect(screen).toContain('t("trip.choose.hint")');
+  it("gaveta: só a paragem escolhida é marcada, e a que se regista é a escolhida", () => {
+    const drawer = read("sheets/AlightChoiceModal.tsx");
+    expect(drawer).toContain("highlighted={row.position === position}");
+    expect(drawer).toContain("rows.find((r) => r.position === position) ?? null");
+    expect(read("sheets/useHomeJourney.ts")).toContain("position: trip?.stops.alight?.position ?? null,");
+    expect(read("data/tripRide.ts")).toContain("alightRow: tripCardHome(input).alightRow,");
   });
 
   it("a hora da descida é a do toque, não a do relógio da tela", () => {
-    for (const file of ["sheets/HomeSheet.tsx", "sheets/TripScreen.tsx", "sheets/RecordTripScreen.tsx"]) {
+    for (const file of ["sheets/useAlightHere.ts", "sheets/RecordTripScreen.tsx"]) {
       const code = read(file);
       const call = /alightRecordTime\(\{(.*?)\}\)/.exec(code)?.[1] ?? "";
       expect(call, file).toContain("now: tapNow");
