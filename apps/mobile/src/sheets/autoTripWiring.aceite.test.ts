@@ -19,7 +19,7 @@ describe("Ajustes e a tela Viagem automática", () => {
     expect(row).toBeGreaterThan(from);
     expect(settings.slice(from, row)).not.toContain("settings.group.schedule");
     const line = settings.slice(row, settings.indexOf("/>", row));
-    expect(line).toContain("value={t(POSITION_NAME[autoTripState.position])}");
+    expect(line).toContain("value={autoTripRowValue(autoTripState.position, guesses.review)}");
     expect(line).toContain("valueRight");
     expect(line).toContain("setAutoTripOpen(true)");
     expect(settings).toContain('{page === "root" && <AutoTripModal visible={autoTripOpen}');

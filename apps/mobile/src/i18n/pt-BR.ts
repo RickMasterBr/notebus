@@ -1082,6 +1082,35 @@ export const ptBR = {
   "auto_trip.refused.motion_path": "A viagem automática ficou desligada. Toque para abrir os Ajustes do iPhone e permita o movimento.", // provisório
   "auto_trip.failed": "Não foi possível começar a observar", // provisório
   "auto_trip.failed_body": "A viagem automática ficou desligada. Nada foi alterado no caderno. Tente de novo.", // provisório
+  // v1-e4-08: palpites e placar (D-563)
+  "auto_trip.row.one_guess": "{{name}} · 1 palpite", // provisório
+  "auto_trip.row.guesses": "{{name}} · {{n}} palpites", // provisório
+  "auto_trip.guesses.title": "Palpites para conferir", // provisório
+  "auto_trip.guesses.none": "Nenhum palpite para conferir.", // provisório
+  "auto_trip.guesses.more": "Mais {{n}} para conferir depois destes.", // provisório
+  "auto_trip.guess.board": "Palpite: você embarcou na {{line}}", // provisório
+  "auto_trip.guess.board_which": "Palpite: você embarcou. {{lines}}?", // provisório
+  "auto_trip.guess.alight": "Palpite: você desceu da {{line}}", // provisório
+  "auto_trip.guess.alight_which": "Palpite: você desceu. {{lines}}?", // provisório
+  "auto_trip.guess.or": " ou ", // provisório
+  "auto_trip.guess.when": "{{day}}, às {{time}}, em {{stop}}", // provisório
+  "auto_trip.guess.yes": "Foi isso", // provisório
+  "auto_trip.guess.yes_line": "Foi na {{line}}", // provisório
+  "auto_trip.guess.no": "Não foi", // provisório
+  "auto_trip.guess.other_stop": "Desci em outra", // provisório
+  "auto_trip.guess.which_stop": "Em que paragem você desceu?", // provisório
+  "auto_trip.score.title": "Placar", // provisório
+  "auto_trip.score.board": "Palpites de embarque conferidos: {{n}} de {{goal}}", // provisório
+  "auto_trip.score.alight": "Palpites de descida conferidos: {{n}}", // provisório
+  "auto_trip.score.detail": "Certos: {{right}}. Outra paragem ou hora: {{off}}. Errados: {{wrong}}.", // provisório
+  "auto_trip.score.full": "O placar do embarque está completo, mas a posição Ligada ainda não funciona: o registro automático não foi construído.", // provisório
+  "auto_trip.toast.wrong": "Palpite errado anotado", // provisório
+  "auto_trip.toast.wrong_body": "Conta como erro no placar. Nada foi gravado no caderno.", // provisório
+  "auto_trip.toast.checked": "Palpite conferido", // provisório
+  "auto_trip.toast.already": "Já havia um registro seu perto dessa hora. Nada foi gravado de novo.", // provisório
+  "auto_trip.toast.no_ride": "A descida não foi gravada: não achei no caderno uma viagem sem descida onde ela caiba.", // provisório
+  "auto_trip.toast.undone": "Resposta desfeita", // provisório
+  "auto_trip.toast.undone_body": "O palpite voltou para conferir.", // provisório
   // v1-e4-10: Jornada (D-564 a D-577)
   "journey.title.planned": "Planejada",
   "journey.title.walking": "A caminho", // provisório

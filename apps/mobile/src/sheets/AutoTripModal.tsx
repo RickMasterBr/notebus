@@ -1,17 +1,21 @@
 /**
  * Tela "Viagem automática" (D-562), aberta de Ajustes. Usa `Modal` do react-native, como o Roteiro, sem mexer na pilha de
- * folhas. A conferência dos palpites e o placar (D-563) entram aqui no `v1-e4-08`.
+ * folhas. Abaixo das posições, os palpites para conferir e o placar (D-563). O `ToastHost` da Início fica por trás do `Modal`:
+ * este mostra o mesmo aviso, com o Desfazer, por cima desta tela.
  */
 import { Linking, Modal, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { AUTO_TRIP_POSITIONS, POSITION_DETAIL, POSITION_NAME, type AutoTripRefusal } from "../data/autoTrip";
 import { autoTrip } from "../data/autoTripNative";
 import { useAutoTrip } from "../data/useAutoTrip";
+import type { GuessesValue } from "../data/useGuesses";
 import { type MessageKey, t } from "../i18n";
 import { space, type, useTheme } from "../theme";
 import { GroupedList, GroupedRow } from "../ui/GroupedList";
 import { NoticeCard } from "../ui/NoticeCard";
 import { ScreenTopBar } from "../ui/ScreenTopBar";
+import { ToastHost } from "../ui/ToastHost";
+import { AutoTripGuesses } from "./AutoTripGuesses";
 
 const REFUSAL: Record<AutoTripRefusal, { title: MessageKey; body: MessageKey; settings: boolean }> = {
   location: { title: "auto_trip.refused.location", body: "auto_trip.refused.location_path", settings: true },
@@ -19,7 +23,7 @@ const REFUSAL: Record<AutoTripRefusal, { title: MessageKey; body: MessageKey; se
   failed: { title: "auto_trip.failed", body: "auto_trip.failed_body", settings: false },
 };
 
-export function AutoTripModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function AutoTripModal({ visible, onClose, guesses }: { visible: boolean; onClose: () => void; guesses: GuessesValue }) {
   const { colors } = useTheme();
   const { position, refusal, busy } = useAutoTrip();
   const notice = refusal ? REFUSAL[refusal] : null;
@@ -59,7 +63,9 @@ export function AutoTripModal({ visible, onClose }: { visible: boolean; onClose:
                 onPress={notice.settings ? () => void Linking.openSettings() : undefined}
               />
             ) : null}
+            <AutoTripGuesses guesses={guesses} />
           </ScrollView>
+          <ToastHost />
         </SafeAreaView>
       </SafeAreaProvider>
     </Modal>
