@@ -81,7 +81,10 @@ import { ChevronRightGlyph } from "../ui/Glyphs";
 import { ListRow } from "../ui/ListRow";
 import { SWITCH_ANIM_MS } from "../ui/AnimatedSwitchVisual";
 import { NbSwitch } from "../ui/NbSwitch";
+import { POSITION_NAME } from "../data/autoTrip";
+import { useAutoTrip } from "../data/useAutoTrip";
 import { AboutPage } from "./AboutPage";
+import { AutoTripModal } from "./AutoTripModal";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
 import { type StackedDetents, StackedSheet } from "./StackedSheet";
@@ -127,6 +130,8 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
 
   const keyboardHeight = useKeyboardHeight();
   const [roteiroOpen, setRoteiroOpen] = useState(false);
+  const [autoTripOpen, setAutoTripOpen] = useState(false);
+  const autoTripState = useAutoTrip();
   const handleBack = useCallback(() => dispatch({ type: "close", id }), [dispatch, id]);
 
   const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
@@ -400,6 +405,22 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
                         value={view.placesValue}
                         borderBottom={false}
                         onPress={() => dispatch({ type: "push", sheet: { kind: "places" } })}
+                      />
+                    </View>
+                  </View>
+
+                  {/* Grupo Geral (D-562) */}
+                  <View style={styles.groupSection}>
+                    <Text accessibilityRole="header" style={[styles.groupTitle, { color: colors.textSecondary }]}>
+                      {t("settings.group.general")}
+                    </Text>
+                    <View style={[styles.groupBox, { borderColor: colors.divider, backgroundColor: colors.surface }]}>
+                      <SettingsIndexRow
+                        title={t("auto_trip.title")}
+                        value={t(POSITION_NAME[autoTripState.position])}
+                        valueRight
+                        borderBottom={false}
+                        onPress={() => setAutoTripOpen(true)}
                       />
                     </View>
                   </View>
@@ -933,6 +954,7 @@ export function SettingsSheet({ id, page = "root" }: { id: number; page?: Settin
           </View>
         </StackedSheet>
       </HeightContext.Provider>
+      {page === "root" && <AutoTripModal visible={autoTripOpen} onClose={() => setAutoTripOpen(false)} />}
       {parseRoteiro(ROTEIRO_DA_BUILD) !== null && (
         <RoteiroModal visible={roteiroOpen} onClose={() => setRoteiroOpen(false)} />
       )}
