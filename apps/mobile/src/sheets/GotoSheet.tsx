@@ -154,10 +154,13 @@ export function GotoSheet({
     if (isTop) void loadAlarms();
   }, [isTop, loadAlarms]);
 
+  const dismissToast = toast.dismiss;
   const mounted = useRef(true);
   const [passedDraftId, setPassedDraftId] = useState<string | null>(null);
   const passedDraftRef = useRef<string | null>(null);
   const passedDraftOpenedRef = useRef(false);
+  /** Os avisos de antes do rascunho, para devolver o que ele substituir (DF-13). */
+  const beforeDraftRef = useRef<AlarmRow[]>([]);
 
   useEffect(() => {
     if (!passedDraftId) return;
@@ -175,13 +178,14 @@ export function GotoSheet({
     setPassedDraftId(null);
     const db = getSharedDb();
     if (!db) return;
-    void discardPassedDraft(sharedAlarms(db), draftId, realNow()).then((discarded) => {
+    void discardPassedDraft(sharedAlarms(db), draftId, realNow(), beforeDraftRef.current).then((discarded) => {
       if (discarded) {
+        dismissToast(); // o "Desfazer" da substituição traria o rascunho de volta
         requestReschedule();
         if (mounted.current) void loadAlarms();
       }
     });
-  }, [passedDraftId, state.stack, loadAlarms]);
+  }, [passedDraftId, state.stack, loadAlarms, dismissToast]);
 
   useEffect(() => {
     return () => {
@@ -192,7 +196,7 @@ export function GotoSheet({
       if (!draftId) return;
       const db = getSharedDb();
       if (!db) return;
-      void discardPassedDraft(sharedAlarms(db), draftId, realNow()).then((discarded) => {
+      void discardPassedDraft(sharedAlarms(db), draftId, realNow(), beforeDraftRef.current).then((discarded) => {
         if (discarded) requestReschedule();
       });
     };
@@ -513,6 +517,7 @@ export function GotoSheet({
             run: async () => {
               if (!(await allowed()) || !mounted.current) return;
               const wall = lisbonWallClock(instant);
+              beforeDraftRef.current = await sharedAlarms(db).listAlarms();
               const draft = await sharedAlarms(db).createAlarm(
                 alarmFromCard(card, trip, boardPos, wall.date),
                 realNow(),
