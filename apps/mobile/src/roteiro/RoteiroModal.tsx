@@ -2,7 +2,7 @@
  * Modal do Roteiro desta build (v1-e2-34, ideia 313).
  * Usa `Modal` do react-native sem alterar a pilha de folhas (`stack.ts`).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -57,10 +57,17 @@ export function RoteiroModal({
   const [falhouTexto, setFalhouTexto] = useState("");
   const [exportError, setExportError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const listScrollRef = useRef<ScrollView>(null);
+  const listScrollYRef = useRef(0);
 
   useEffect(() => {
-    if (!visible || !roteiro) return;
+    if (!visible || !roteiro) {
+      listScrollYRef.current = 0;
+      return;
+    }
     let cancelled = false;
+    listScrollYRef.current = 0;
+    listScrollRef.current?.scrollTo({ y: 0, animated: false });
     setTela({ kind: "lista" });
     setExportError(null);
     void carregar(roteiro.build).then((loaded) => {
@@ -169,7 +176,20 @@ export function RoteiroModal({
                 </Text>
               </View>
 
-              <ScrollView contentContainerStyle={styles.scrollContent}>
+              <ScrollView
+                ref={listScrollRef}
+                contentContainerStyle={styles.scrollContent}
+                scrollEventThrottle={16}
+                onScroll={(e) => {
+                  listScrollYRef.current = e.nativeEvent.contentOffset.y;
+                }}
+                onContentSizeChange={() => {
+                  listScrollRef.current?.scrollTo({
+                    y: listScrollYRef.current,
+                    animated: false,
+                  });
+                }}
+              >
                 {grupos.map((grupo) => (
                   <View key={grupo.grupo} style={styles.groupSection}>
                     <Text accessibilityRole="header" style={[type.label, styles.groupTitle, { color: colors.textSecondary }]}>
