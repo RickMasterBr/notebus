@@ -75,7 +75,7 @@ export interface JourneyViewInput {
   openRide: boolean;
   /** A bordo: a linha embarcada, as paragens (`journeyStops`) e o atraso de hoje em minutos. */
   ride: { lineCode: string | null; stops: JourneyStopsView; delayMin: number | null } | null;
-  /** A paragem onde desceu; `null` = a do plano. */
+  /** A paragem onde desceu; `null` = a do plano; `""` = não se sabe qual, e a linha "desceu em" não aparece. */
   alightName: string | null;
   /** Minutos da descida contra a tabela, para a Concluída. */
   tableDiffMin: number | null;
@@ -281,7 +281,7 @@ export function journeyCard(input: JourneyViewInput): JourneyCardView | null {
       title: expected === null ? null : t("journey.title.to_place", { place }),
       phrase: expected === null ? t("journey.phrase.walk_to", { place }) : t("journey.phrase.arrive_place", { time: hour(expected) }),
       big: null,
-      lines: stop !== null && j.alightedAt !== null ? [t("journey.line.alighted", { stop_name: stop, time: hour(j.alightedAt) })] : [],
+      lines: stop && j.alightedAt !== null ? [t("journey.line.alighted", { stop_name: stop, time: hour(j.alightedAt) })] : [],
       buttons,
     });
   }
