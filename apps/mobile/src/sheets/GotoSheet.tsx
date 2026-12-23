@@ -41,6 +41,7 @@ import { useLastFix } from "../data/PositionProvider";
 import { useRegistro } from "../data/RegistroProvider";
 import { useSchedule } from "../data/ScheduleProvider";
 import { gotoCardA11yKey } from "../data/gotoCardA11y";
+import { type JourneyPlan, planFromCandidate } from "../data/journeyPlan";
 import { buildGotoInputFromSources } from "../data/gotoData";
 import { resolveGotoNoService } from "../data/gotoNoService";
 import { resolveGotoOrigin } from "../data/gotoOrigin";
@@ -60,7 +61,7 @@ import { HiddenBelowSpacer } from "./HiddenBelowSpacer";
 import { GotoReviewNotice } from "./GotoReviewNotice";
 import { SheetHandle } from "./SheetHandle";
 import { useSheets } from "./SheetsContext";
-import { type StackedDetents, StackedSheet } from "./StackedSheet";
+import { type StackedDetents, StackedSheet, useCloseSheet } from "./StackedSheet";
 import { containerHeightOf, detentMetrics } from "./scrollInset";
 import { type Detent, activeSheet } from "./stack";
 import { useToast } from "../data/ToastProvider";
@@ -127,7 +128,8 @@ export function GotoSheet({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
-  const { state, dispatch } = useSheets();
+  const { state, sheetState, dispatch } = useSheets();
+  const close = useCloseSheet();
   const toast = useToast();
   const testClock = useTestClock();
   const places = usePlaces();
@@ -154,10 +156,13 @@ export function GotoSheet({
     if (isTop) void loadAlarms();
   }, [isTop, loadAlarms]);
 
+  const dismissToast = toast.dismiss;
   const mounted = useRef(true);
   const [passedDraftId, setPassedDraftId] = useState<string | null>(null);
   const passedDraftRef = useRef<string | null>(null);
   const passedDraftOpenedRef = useRef(false);
+  /** Os avisos de antes do rascunho, para devolver o que ele substituir (DF-13). */
+  const beforeDraftRef = useRef<AlarmRow[]>([]);
 
   useEffect(() => {
     if (!passedDraftId) return;
@@ -175,13 +180,14 @@ export function GotoSheet({
     setPassedDraftId(null);
     const db = getSharedDb();
     if (!db) return;
-    void discardPassedDraft(sharedAlarms(db), draftId, realNow()).then((discarded) => {
+    void discardPassedDraft(sharedAlarms(db), draftId, realNow(), beforeDraftRef.current).then((discarded) => {
       if (discarded) {
+        dismissToast(); // o "Desfazer" da substituição traria o rascunho de volta
         requestReschedule();
         if (mounted.current) void loadAlarms();
       }
     });
-  }, [passedDraftId, state.stack, loadAlarms]);
+  }, [passedDraftId, state.stack, loadAlarms, dismissToast]);
 
   useEffect(() => {
     return () => {
@@ -192,7 +198,7 @@ export function GotoSheet({
       if (!draftId) return;
       const db = getSharedDb();
       if (!db) return;
-      void discardPassedDraft(sharedAlarms(db), draftId, realNow()).then((discarded) => {
+      void discardPassedDraft(sharedAlarms(db), draftId, realNow(), beforeDraftRef.current).then((discarded) => {
         if (discarded) requestReschedule();
       });
     };
@@ -377,6 +383,23 @@ export function GotoSheet({
     ),
   );
 
+  // "Vou neste" (D-564): só sem viagem aberta (uma Jornada por vez); com ela, o cartão do ônibus fica como sempre.
+  const canGo = registro.tripCard === null && !registro.rides.some((r) => r.status === "open");
+  const sheetsRef = useRef(sheetState);
+  sheetsRef.current = sheetState;
+  const going = useRef(false);
+  const goWith = async (plan: JourneyPlan) => {
+    if (going.current) return;
+    going.current = true;
+    const started = await registro.journeyTaps.start(plan);
+    going.current = false;
+    if (!started || !mounted.current) return;
+    // Volta ao Início, onde está o cartão (D-566). Aberta pela Busca, há folha por baixo: fecham todas, da de cima para baixo.
+    const above = sheetsRef.current.stack.slice(1);
+    if (above.length === 1) close();
+    else for (const entry of [...above].reverse()) dispatch({ type: "close", id: entry.id });
+  };
+
   const openAhead = (tripId: string, position: number) => {
     dispatch({
       type: "push",
@@ -410,6 +433,10 @@ export function GotoSheet({
     const trip = scheduleData?.trips.find((t) => t.id === card.tripId);
     const cardAlarm = trip ? alarmOfCard(card, alarms, trip, boardPos, gotoInput?.serviceDate) : undefined;
     const isAlarmOn = cardAlarm !== undefined;
+    const plan =
+      canGo && gotoInput && scheduleData && originPlace && destinationPlace
+        ? planFromCandidate(card, gotoInput, scheduleData, originPlace, destinationPlace)
+        : null;
 
     const handleToggleAlarm = async () => {
       const db = getSharedDb();
@@ -513,6 +540,7 @@ export function GotoSheet({
             run: async () => {
               if (!(await allowed()) || !mounted.current) return;
               const wall = lisbonWallClock(instant);
+              beforeDraftRef.current = await sharedAlarms(db).listAlarms();
               const draft = await sharedAlarms(db).createAlarm(
                 alarmFromCard(card, trip, boardPos, wall.date),
                 realNow(),
@@ -638,8 +666,21 @@ export function GotoSheet({
           <ChevronRightGlyph color={colors.textSecondary} />
         </Pressable>
 
-        {/* Linha com botão "Avisar para sair" e "Repetir" (Item 2) */}
+        {/* Linha com "Vou neste" (D-564), "Avisar para sair" e "Repetir" (Item 2) */}
         <View style={styles.cardAlarmRow}>
+          {plan ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("journey.action.go.a11y", {
+                line: plan.lineCode,
+                time: clockText(lisbonWallClock(plan.scheduledAt).minute),
+              })}
+              onPress={() => void goWith(plan)}
+              style={({ pressed }) => [styles.alarmButton, { backgroundColor: colors.accent }, pressedStyle(pressed)]}
+            >
+              <Text style={[type.label, { color: colors.onAccent }]}>{t("journey.action.go")}</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ selected: isAlarmOn }}
@@ -953,8 +994,10 @@ const styles = StyleSheet.create({
   },
   cardAlarmRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: space.md,
+    rowGap: space.xs,
     paddingTop: space.xs,
   },
   alarmButton: {
