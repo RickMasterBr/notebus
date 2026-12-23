@@ -17,7 +17,7 @@ describe("E-09 Bloco 20b guardas de ligação da gaveta da Início (e09Bloco20bW
 
   it("o detent pequeno vem da função pura, campo a campo", () => {
     expect(home).toMatch(
-      /const small = homeSmallDetent\(\{ handleHeight, cardHeight: cards\.effectiveHeight, pillHeight, insetBottom: insets\.bottom, margin: space\.md, fallback: SMALL_FALLBACK, \}\);/,
+      /const small = homeSmallDetent\(\{ handleHeight, cardHeight: cards\.effectiveHeight, pillHeight, insetBottom: insets\.bottom, margin: space\.md, fallback: SMALL_FALLBACK, journeyMax: journey\.smallMax, \}\);/,
     );
   });
 
@@ -25,7 +25,7 @@ describe("E-09 Bloco 20b guardas de ligação da gaveta da Início (e09Bloco20bW
     expect(home).toContain('const snapPoints = useMemo(() => [snapSmall, "50%", "90%"], [snapSmall]);');
     expect(home).toMatch(/setSnapSmall\(\(prev\) => nextSnapSmall\(prev, small, top, window\.height, \[topAtMedium, topAtLarge\]\)\);/);
     expect(home).toContain("const top = sheetTop.value;");
-    expect(home).toContain("[small, state.detent, window.height, topAtMedium, topAtLarge, sheetTop]");
+    expect(home).toContain("[small, waitingCard, state.detent, window.height, topAtMedium, topAtLarge, sheetTop]");
   });
 
   it("o fade usa o mesmo detent pequeno dos snapPoints", () => {

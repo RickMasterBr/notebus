@@ -47,7 +47,7 @@ import { homePendingInfo } from "../data/homePending";
 import { homeFadeHeight, homeFadeOpacity, homeFadeProgress } from "../data/homeFade";
 import { homeAxLayout } from "../data/homeAxLayout";
 import { nextPhraseHeight, phraseMounted, phraseVisible } from "../data/homePhraseVisible";
-import { homeSmallDetent, nextSnapSmall } from "../data/homeSmallDetent";
+import { type CardKind, cardPending, homeSmallDetent, nextSnapSmall } from "../data/homeSmallDetent";
 import { initialDetent } from "../data/homeStart";
 import { useHomePhrase } from "../data/useHomePhrase";
 import { dismissHomeGuide, isHomeGuideDismissed, readHomeGuideFacts, type HomeGuideFactsResult } from "../db/homeGuide";
@@ -56,6 +56,7 @@ import { t } from "../i18n";
 import { elevation, minTouch, radius, space, type, useTheme } from "../theme";
 import { PlaceIconGlyph, PlusGlyph } from "../ui/Glyphs";
 import { HomePhrase } from "../ui/HomePhrase";
+import { JourneyCard, JourneyPhrase } from "../ui/JourneyCard";
 import { OfflineMapCard } from "../ui/OfflineMapCard";
 import { REGISTER_BUTTON_HEIGHT, RegisterButton } from "../ui/RegisterButton";
 import { SearchPill } from "../ui/SearchPill";
@@ -68,10 +69,13 @@ import { useSheets } from "./SheetsContext";
 import { DIAG_SCROLL, recordDiagEvent } from "./diagScroll";
 import { containerHeightOf, detentMetrics, snapHeight } from "./scrollInset";
 import { detentFromIndex } from "./stack";
+import { useHomeJourney } from "./useHomeJourney";
 import { useReduceMotion } from "./useReduceMotion";
 import { pressedStyle } from "../ui/pressed";
 
 const LAST_INDEX = 2;
+/** De quanto em quanto se tenta de novo a altura recusada com a gaveta em movimento (só com a Jornada). */
+const SNAP_RETRY_MS = 120;
 /** Altura do detent pequeno até a primeira medida (handle + pílula + margem de baixo). */
 const SMALL_FALLBACK = 120;
 
@@ -101,8 +105,11 @@ export function HomeSheet() {
   const data = schedule.status === "ready" ? schedule.data : null;
   const home = tripCard && data ? tripCardHome({ card: tripCard, data, chosenPosition: choice.position, now: instant }) : null;
   const pendingInfo = useMemo(() => homePendingInfo(observations), [observations]);
+  // O "Vou neste" (D-564): frase e cartão no bloco fixo; o lembrete, o mapa sem internet e a saudação esperam ela acabar.
+  const journey = useHomeJourney();
+  const inJourney = journey.card !== null;
   const backup = useBackup();
-  const reminder = backup.reminder.show
+  const reminder = backup.reminder.show && !inJourney
     ? backup.reminder.daysSince === null
       ? t("home.backup_reminder.body_never")
       : t("home.backup_reminder.body", { days: backup.reminder.daysSince })
@@ -151,11 +158,18 @@ export function HomeSheet() {
   const [pillHeight, setPillHeight] = useState(0);
   // Altura medida do cartão ("Em viagem", lembrete de backup ou mapa sem internet); 0 sem nenhum.
   const [cardHeight, setCardHeight] = useState(0);
+  // De que conteúdo é essa altura; sem Jornada nunca muda.
+  const cardKind: CardKind = inJourney ? "journey" : "other";
+  const [measuredKind, setMeasuredKind] = useState<CardKind | null>("other");
+  /** Já houve cartão da Jornada desde que o Início abriu; sem isso, nada do que vem abaixo muda o Início de sempre. */
+  const journeySeen = useRef(false);
+  if (inJourney) journeySeen.current = true;
   const [phraseHeight, setPhraseHeight] = useState(0);
   // Altura medida do conteúdo de "Registros a conferir" (o interno, nunca o contêiner que encolhe).
   const [pendingHeight, setPendingHeight] = useState(0);
   const reduceMotion = useReduceMotion();
-  const { phrase, lineColor } = useHomePhrase();
+  const { phrase: greeting, lineColor } = useHomePhrase();
+  const phrase = inJourney ? null : greeting;
   const showPhrase = phraseVisible({
     phrase,
     inTrip: Boolean(tripCard),
@@ -195,12 +209,13 @@ export function HomeSheet() {
   }, [state.detent]);
 
   const cards = homeCardsPlan({
-    hasTripCard: Boolean(tripCard),
+    hasTripCard: Boolean(tripCard) || inJourney,
     hasBackupReminder: Boolean(reminder),
     offerVisible: offlineMap.offerVisible,
     offlineStatus: offlineMap.status.kind,
     measuredHeight: cardHeight,
   });
+  const waitingCard = cardPending(cards.showAny, cardKind, measuredKind);
   const small = homeSmallDetent({
     handleHeight,
     cardHeight: cards.effectiveHeight,
@@ -208,6 +223,7 @@ export function HomeSheet() {
     insetBottom: insets.bottom,
     margin: space.md,
     fallback: SMALL_FALLBACK,
+    journeyMax: journey.smallMax,
   });
 
   useEffect(() => {
@@ -238,9 +254,23 @@ export function HomeSheet() {
   const topAtMedium = window.height - snapHeight("50%", containerHeight);
   const topAtLarge = window.height - snapHeight("90%", containerHeight);
   useEffect(() => {
+    if (waitingCard) return;
     const top = sheetTop.value;
     setSnapSmall((prev) => nextSnapSmall(prev, small, top, window.height, [topAtMedium, topAtLarge]));
-  }, [small, state.detent, window.height, topAtMedium, topAtLarge, sheetTop]);
+  }, [small, waitingCard, state.detent, window.height, topAtMedium, topAtLarge, sheetTop]);
+  // Com a Jornada a altura muda por toque e por hora, às vezes com a gaveta andando: a recusada é tentada até ela parar.
+  useEffect(() => {
+    if (journeySeen.current && !cards.showAny) setMeasuredKind(null);
+  }, [cards.showAny]);
+  const snapStale = journeySeen.current && !waitingCard && Math.abs(snapSmall - small) >= 0.5;
+  useEffect(() => {
+    if (!snapStale) return;
+    const id = setInterval(() => {
+      const position = sheetTop.value;
+      setSnapSmall((prev) => nextSnapSmall(prev, small, position, window.height, [topAtMedium, topAtLarge]));
+    }, SNAP_RETRY_MS);
+    return () => clearInterval(id);
+  }, [snapStale, small, window.height, topAtMedium, topAtLarge, sheetTop]);
   const snapPoints = useMemo(() => [snapSmall, "50%", "90%"], [snapSmall]);
   const lastSnapPoints = useRef(snapPoints);
   useEffect(() => {
@@ -251,6 +281,8 @@ export function HomeSheet() {
   // FN-8: a frase e "Registros a conferir" aparecem e somem junto com o arrasto, do pequeno ao médio.
   const topAtSmall = window.height - snapSmall;
   const fadeStyle = useAnimatedStyle(() => ({ opacity: homeFadeOpacity(sheetTop.value, topAtSmall, topAtMedium) }));
+  // D-577: com a Jornada, a busca só aparece ao puxar (opacidade; a altura não muda). Sem ela, sempre inteira.
+  const searchStyle = useAnimatedStyle(() => ({ opacity: inJourney ? homeFadeOpacity(sheetTop.value, topAtSmall, topAtMedium) : 1 }));
   // FN-15: a altura encolhe pelo mesmo progresso da opacidade; no pequeno chega a zero antes do desmonte.
   const phraseClipStyle = useAnimatedStyle(() => ({
     height: homeFadeHeight(homeFadeProgress(sheetTop.value, topAtSmall, topAtMedium), phraseHeight),
@@ -426,10 +458,15 @@ export function HomeSheet() {
         {/* `View` comum, não `BottomSheetView`: ver `StackedSheet` (a lista perde a rolagem e o tamanho). */}
         <View ref={diagBoxRef} style={styles.content} collapsable={false}>
           {cards.showAny ? (
-            <View collapsable={false} onLayout={(e) => {
+            <View key={cardKind} collapsable={false} onLayout={(e) => {
                 const measured = e.nativeEvent.layout.height;
                 setCardHeight((prev) => nextPhraseHeight(prev, measured));
+                setMeasuredKind(cardKind);
               }} style={styles.card}>
+              {journey.card?.phrase ? <JourneyPhrase text={journey.card.phrase} /> : null}
+              {journey.card ? (
+                <JourneyCard card={journey.card} lineCode={journey.lineCode} lineColor={journey.lineColor} onButton={journey.onButton} />
+              ) : null}
               {tripCard ? (
                 <TripCard
                   card={tripCard}
@@ -492,7 +529,14 @@ export function HomeSheet() {
               setPillHeight((prev) => nextPhraseHeight(prev, measured));
             }}
           >
-            <SearchPill ref={pill} onPress={() => dispatch({ type: "push", sheet: { kind: "search" } })} />
+            <Animated.View
+              style={searchStyle}
+              pointerEvents={inJourney && state.detent === 0 ? "none" : "auto"}
+              accessibilityElementsHidden={inJourney && state.detent === 0}
+              importantForAccessibility={inJourney && state.detent === 0 ? "no-hide-descendants" : "auto"}
+            >
+              <SearchPill ref={pill} onPress={() => dispatch({ type: "push", sheet: { kind: "search" } })} />
+            </Animated.View>
             {ax.register === "bar" ? (
               <RegisterButton
                 variant="bar"
