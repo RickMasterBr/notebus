@@ -13,12 +13,12 @@ import { t } from "../i18n";
 
 /** A descida não é repetível: o segundo toque seguido não conta. */
 const DOUBLE_TAP_MS = 2000;
+/** Até quando um novo toque não conta; `Infinity` enquanto grava. Uma só para o Início e a tela cheia: quem volta de uma toca na outra. */
+const blockedUntil = { current: 0 };
 
 export function useAlightHere(card: TripCardModel | null, row: AlightRow | null, onAlighted?: (text: string) => void) {
   const { alight, rides, observations } = useRegistro();
   const clock = useNow();
-  /** Até quando um novo toque não conta; `Infinity` enquanto grava. */
-  const blockedUntil = useRef(0);
   const alightedRef = useRef(onAlighted);
   alightedRef.current = onAlighted;
 

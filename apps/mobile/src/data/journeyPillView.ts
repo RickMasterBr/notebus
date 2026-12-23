@@ -51,6 +51,8 @@ export function journeyPillView(today: TripPillView | null, input: JourneyPillVi
   const onBoard = moment === "riding" || moment === "alighting";
   // Nada "a bordo" sem viagem aberta: o estado gravado pode ter ficado a bordo depois de a viagem fechar.
   if (onBoard && !openRide) return null;
+  // Viagem fora da tabela: "Em viagem", como no Início. Sem o cartão dela pronto, segue o texto da Jornada.
+  if (onBoard && ride === null && today !== null) return today;
   const text = journeyPill({
     journey,
     now,

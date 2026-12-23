@@ -1,13 +1,21 @@
 /** A trava do toque duplo (`data/tapGuard.ts`) ligada aos cartões. Quem desenha botão que troca de função usa daqui. */
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { realNow } from "../data/clock";
 import { cardGuard } from "../data/tapGuard";
 
-/** No cartão da Jornada: a espera recomeça quando ele entra ou sai e quando um lugar dele troca de botão (`buttonPlaces`). */
-export function useCardHold(places: string): void {
+/**
+ * No cartão da Jornada: a espera recomeça quando ele entra ou sai e quando um lugar dele troca de botão (`buttonPlaces`).
+ * `covered`: há tela ou folha por cima; o que muda nele ninguém vê, e não segura os botões da que está à vista.
+ */
+export function useCardHold(places: string, covered = false): void {
+  const coveredRef = useRef(covered);
+  coveredRef.current = covered;
   useLayoutEffect(() => {
-    cardGuard.hold(realNow());
-    return () => cardGuard.hold(realNow());
+    const hold = () => {
+      if (!coveredRef.current) cardGuard.hold(realNow());
+    };
+    hold();
+    return hold;
   }, [places]);
 }
 

@@ -344,7 +344,8 @@ describe("a ligação (guarda de ligação)", () => {
   const between = (from: string, to: string) => provider.slice(provider.indexOf(from), provider.indexOf(to, provider.indexOf(from)));
   it("todo Desfazer concilia, e também 'Não embarquei' e 'Dispensar'", () => {
     expect(between("const undone = useCallback", "[toast, reconcile]")).toContain("void reconcile();");
-    for (const name of ["registro.notBoarded(card.rideId", "registro.dismiss(card.rideId"]) expect(between(name, "catch")).toContain("void reconcile();");
+    expect(between("registro.notBoarded(card.rideId", "catch")).toContain("await reconcile();");
+    expect(between("registro.dismiss(card.rideId", "catch")).toContain("void reconcile();");
     expect(provider.match(/undone\(t\(/g)!.length).toBe(provider.match(/t\("toast\.undo_[a-z_]+\.body"/g)!.length);
   });
   it("os toques rodam na fila do registro, com a hora do toque, e pedem o reagendamento do aviso", () => {

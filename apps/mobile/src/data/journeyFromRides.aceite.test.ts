@@ -131,6 +131,6 @@ describe("Jornada por toque: a ligação (guarda de ligação)", () => {
     expect(opening.indexOf("await reconcile()")).toBeGreaterThan(opening.indexOf("registro.expire"));
     const expiring = between("const expire = useCallback", "// Tique do relógio");
     expect(expiring.indexOf("await reconcile()")).toBeGreaterThan(expiring.indexOf("registro.expire"));
-    expect(provider.match(/await reconcile\(\)/g)).toHaveLength(3);
+    expect(provider.match(/await reconcile\(\)/g)).toHaveLength(6); // e nos dois Desfazer do embarque e em "Não embarquei" (v1-e4-13)
   });
 });
