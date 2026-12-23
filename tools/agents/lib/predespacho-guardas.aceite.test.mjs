@@ -58,7 +58,7 @@ test('D-517: o agy pode rodar node --test em um arquivo .test.mjs de tools/agent
   const amb = ambiente();
   for (const cmd of ['node --test tools/agents/lib/predespacho.test.mjs', 'node --test tools/agents/merge.test.mjs']) {
     escreve(amb, { ...agy, comandos_validacao: [cmd] });
-    assert.deepEqual(nivel(rodar(amb), 'PERMISSAO_DO_EXECUTOR'), ['OK'], cmd);
+    assert.deepEqual(nivel(rodar(amb), 'PERMISSAO_DO_EXECUTOR'), ['AVISO'], cmd);
   }
   for (const cmd of ['node --test tools/agents/', 'node --test "tools/agents/**/*.test.mjs"', 'node --test apps/mobile/x.test.mjs', 'node --test tools/agents/../../x.test.mjs', 'node --test tools/agents/lib/x.mjs', 'node tools/agents/lib/x.test.mjs', 'node --test tools/agents/a.test.mjs tools/agents/b.test.mjs']) {
     escreve(amb, { ...agy, comandos_validacao: [cmd] });
