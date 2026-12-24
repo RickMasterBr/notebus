@@ -286,7 +286,9 @@ export function journeyCard(input: JourneyViewInput): JourneyCardView | null {
     });
   }
   if (moment === "done") {
-    const summary = journeySummary({ ...j, tableDiffMin: input.tableDiffMin });
+    // Concluída na própria descida, noutra paragem: não se sabe quando chegou ao lugar, e "porta a porta" seria mentira (D-573).
+    const endedAtStop = plan !== null && j.alightPatternStopId !== plan.alight.patternStopId && j.arrivedAt === j.alightedAt;
+    const summary = journeySummary({ ...j, plan: endedAtStop ? null : plan, tableDiffMin: input.tableDiffMin });
     const key = j.arrivalEstimated ? "journey.phrase.arrived_around" : "journey.phrase.arrived";
     return view({
       moment,

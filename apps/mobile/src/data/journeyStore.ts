@@ -108,14 +108,17 @@ export async function hasOpenRide(db: AnyDb): Promise<boolean> {
   return (await selectLive(db, ride, eq(ride.status, "open")).limit(1)).length > 0;
 }
 
+/** Minutos a pé de uma paragem do percurso até o lugar do plano; `null` sem tempo cadastrado para ela. */
+export async function walkToPlaceFrom(db: AnyDb, patternStopId: string | null, plan: JourneyPlan): Promise<number | null> {
+  const stop = patternStopId === null ? undefined : (await selectLive(db, patternStop, eq(patternStop.id, patternStopId)).limit(1))[0];
+  const known = stop && (await selectLive(db, walkTime, and(eq(walkTime.stopId, stop.stopId), eq(walkTime.placeId, plan.destinationPlaceId))).limit(1))[0];
+  return known ? walkTimes({ min: known.minutesMin, max: known.minutesMax }).mid || null : null;
+}
+
 /** As horas que encerram a Jornada. Descer noutra paragem usa o tempo a pé dela até o lugar, se houver (senão, sem hora). */
 export async function hoursOf(db: AnyDb, row: JourneyRow, plan: JourneyPlan): Promise<JourneyPlanHours> {
-  let walk = plan.walkToPlaceMin;
-  if (row.alightedAt !== null && row.alightPatternStopId !== plan.alight.patternStopId) {
-    const stop = row.alightPatternStopId === null ? undefined : (await selectLive(db, patternStop, eq(patternStop.id, row.alightPatternStopId)).limit(1))[0];
-    const known = stop && (await selectLive(db, walkTime, and(eq(walkTime.stopId, stop.stopId), eq(walkTime.placeId, plan.destinationPlaceId))).limit(1))[0];
-    walk = known ? walkTimes({ min: known.minutesMin, max: known.minutesMax }).mid || null : null;
-  }
+  const elsewhere = row.alightedAt !== null && row.alightPatternStopId !== plan.alight.patternStopId;
+  const walk = elsewhere ? await walkToPlaceFrom(db, row.alightPatternStopId, plan) : plan.walkToPlaceMin;
   return { untilMs: plan.until, arriveMs: row.alightedAt === null || walk === null ? null : row.alightedAt + walk * 60_000 };
 }
 
