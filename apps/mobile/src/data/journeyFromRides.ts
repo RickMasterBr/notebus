@@ -7,7 +7,8 @@
  * Com o "Vou neste" (`plan_json`) a Jornada já existe antes do embarque, e muda isto:
  * - o embarque na mesma linha e percurso, antes da descida planejada, entra na Jornada aberta, ainda que seja outra viagem; noutro
  *   ônibus, o plano fecha como `replaced` e a viagem ganha a Jornada dela;
- * - descer leva a pé até o lugar, e não ao fim;
+ * - descer leva a pé até o lugar, e não ao fim; noutra paragem, sem casar com a tabela e sem se saber quanto se anda dela até o
+ *   lugar, conclui ali mesmo;
  * - desfazer o embarque ou a descida volta ao momento de antes, na mesma Jornada; "Não embarquei" volta ao ponto (D-577);
  * - as horas do plano encerram sozinhas, com a hora do prazo, sem gravar nada no caderno.
  * Repetível: rodar duas vezes não cria nem muda nada.
@@ -18,7 +19,7 @@ import { inTransaction } from "../db/inTransaction";
 import { selectLive } from "../db/query";
 import { journey, journeyEvent, observation, patternStop, ride } from "../db/schema";
 import { parsePlan, type JourneyPlan } from "./journeyPlan";
-import { type AnyDb, type JourneyRow, activeJourneys, applyEvents, applyPlanEvent, hasOpenRide, hoursOf, insertJourney, journeyOfRow, stopRefOf } from "./journeyStore";
+import { type AnyDb, type JourneyRow, activeJourneys, applyEvents, applyPlanEvent, hasOpenRide, hoursOf, insertJourney, journeyOfRow, stopRefOf, walkToPlaceFrom } from "./journeyStore";
 import { chooseTripAlightChoice, readTripAlightChoice } from "./tripAlightChoice";
 
 type RideRow = typeof ride.$inferSelect;
@@ -69,16 +70,21 @@ async function eventsFor(db: AnyDb, r: RideRow | undefined, plan: JourneyPlan | 
   const alighting = (await selectLive(db, observation, eq(observation.id, r.alightingObservationId)).limit(1))[0];
   if (!alighting) return []; // descida apagada: a viagem logo reabre ou fecha de novo, a próxima rodada vê
   let stop = await stopRefOf(db, alighting.patternStopId);
-  if (!stop && !plan && alighting.matchStatus !== null) stop = await tappedStop(db, r, alighting.stopId);
-  if (!stop && plan && alighting.matchStatus !== null) {
-    // A dedução já rodou e não achou a paragem: com plano, a Jornada não pode ficar a bordo para sempre.
-    if (alighting.stopId !== plan.alight.stopId) return [{ type: "ride_expired", atMs: alighting.observedAt }];
-    stop = { patternStopId: plan.alight.patternStopId, position: plan.alight.position };
+  // Sem plano não há lugar aonde ir a pé: descer conclui como "chegou" (D-552).
+  let endsHere = plan === null;
+  if (!stop && alighting.matchStatus !== null) {
+    // A dedução já rodou e a hora não casou com a tabela: vale a paragem tocada, e a Jornada não pode ficar a bordo para sempre.
+    if (plan && alighting.stopId === plan.alight.stopId) stop = { patternStopId: plan.alight.patternStopId, position: plan.alight.position };
+    else {
+      stop = await tappedStop(db, r, alighting.stopId);
+      if (plan && !stop) return [{ type: "ride_expired", atMs: alighting.observedAt }]; // nem a paragem está no percurso
+      // Noutra paragem, só segue a pé se o tempo dela até o lugar está cadastrado: o do plano é de outro ponto.
+      if (plan && stop) endsHere = (await walkToPlaceFrom(db, stop.patternStopId, plan)) === null;
+    }
   }
   if (!stop) return []; // descida ainda sem ponto identificado: espera a dedução
   const alight: JourneyEvent = { type: "alight_tap", atMs: alighting.observedAt, stop };
-  // Sem plano não há lugar aonde ir a pé: descer conclui como "chegou" (D-552).
-  return plan ? [alight] : [alight, { type: "place_reached", atMs: alighting.observedAt, source: "tap" }];
+  return !endsHere ? [alight] : [alight, { type: "place_reached", atMs: alighting.observedAt, source: "tap" }];
 }
 
 const rideById = async (db: AnyDb, id: string): Promise<RideRow | undefined> => (await db.select().from(ride).where(eq(ride.id, id)).limit(1))[0];
